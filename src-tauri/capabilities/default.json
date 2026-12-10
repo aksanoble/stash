@@ -2,6 +2,14 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permissions for the main and quick add windows",
-  "windows": ["main", "quickadd"],
-  "permissions": ["core:default", "core:window:allow-hide", "core:window:allow-set-focus"]
+  "windows": [
+    "main",
+    "quickadd"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-hide",
+    "core:window:allow-set-focus",
+    "opener:default"
+  ]
 }

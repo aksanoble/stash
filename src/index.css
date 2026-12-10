@@ -455,3 +455,30 @@ html.quickadd .quick-add {
 .qa-window .quick-add {
   height: 100%;
 }
+
+/* Sync */
+
+.sync {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  font-size: 12px;
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+}
+
+.sync button {
+  font-size: 12px;
+}
+
+.sync-label.error {
+  color: var(--overdue);
+}
+
+button.link {
+  border: none;
+  padding: 0;
+  color: var(--muted);
+}

@@ -1,3 +1,5 @@
+mod google;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
@@ -42,16 +44,23 @@ fn hide_quick_add(app: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
-                    if shortcut == &quick_add_shortcut() && event.state() == ShortcutState::Pressed {
+                    if shortcut == &quick_add_shortcut() && event.state() == ShortcutState::Pressed
+                    {
                         show_quick_add(app);
                     }
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![hide_quick_add])
+        .invoke_handler(tauri::generate_handler![
+            hide_quick_add,
+            google::google_sign_in,
+            google::google_access_token,
+            google::google_sign_out
+        ])
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(

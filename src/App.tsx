@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, type FormEvent } from 'react'
 import { QuickAddForm } from './components/QuickAddForm'
+import { SyncStatus } from './components/SyncStatus'
 import { TaskEditor } from './components/TaskEditor'
 import { TaskItem } from './components/TaskItem'
 import { db, type Task } from './db'
@@ -137,6 +138,8 @@ export default function App() {
             />
           </form>
         )}
+        <span className="spacer" />
+        <SyncStatus />
       </aside>
 
       <main className="main">
