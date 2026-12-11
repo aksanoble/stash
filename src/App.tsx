@@ -15,6 +15,19 @@ import { colorHex } from './lib/colors'
 import { applyFilter, type FilterContext } from './lib/filter'
 import { addDays, formatDate, formatDayHeading, toDateStr, todayStr, type DateStr } from './lib/dates'
 import {
+  byManual,
+  bySmart,
+  countChanges,
+  DEFAULT_DISPLAY,
+  groupTasks,
+  sortTasks,
+  type Direction,
+  type DisplayPrefs,
+  type Grouping,
+  type Sorting,
+  type TaskGroup,
+} from './lib/sort'
+import {
   addFilter,
   addProject,
   completeTask,
@@ -62,7 +75,6 @@ const byDue = (a: Task, b: Task) =>
   orderOf(a) - orderOf(b)
 
 const orderOf = (t: Task) => t.order ?? t.createdAt
-const byOrder = (a: Task, b: Task) => orderOf(a) - orderOf(b)
 
 function orderNear(list: Task[], anchor: Task, where: 'above' | 'below') {
   const i = list.findIndex((t) => t.id === anchor.id)
@@ -75,22 +87,27 @@ const dayOf = (ms: number) => toDateStr(new Date(ms))
 const viewKey = (v: View) => (v.kind === 'project' || v.kind === 'filter' ? `${v.kind}:${v.id}` : v.kind)
 const sameView = (a: View, b: View) => viewKey(a) === viewKey(b)
 
-function readDisplay(key: string): boolean {
+function readDisplay(key: string): DisplayPrefs {
   try {
-    return localStorage.getItem(`display:${key}`) === 'completed'
+    const raw = localStorage.getItem(`display:${key}`)
+    if (raw === 'completed') return { ...DEFAULT_DISPLAY, completed: true }
+    return raw ? { ...DEFAULT_DISPLAY, ...JSON.parse(raw) } : DEFAULT_DISPLAY
   } catch {
-    return false
+    return DEFAULT_DISPLAY
   }
 }
 
-function writeDisplay(key: string, completed: boolean) {
+function writeDisplay(key: string, prefs: DisplayPrefs) {
   try {
-    if (completed) localStorage.setItem(`display:${key}`, 'completed')
+    if (countChanges(prefs) || prefs.completed) localStorage.setItem(`display:${key}`, JSON.stringify(prefs))
     else localStorage.removeItem(`display:${key}`)
   } catch {
     // preference is optional
   }
 }
+
+const DATE_QUERY = /\b(today|tomorrow|yesterday|overdue|od|date|due|days?|no time|recurring)\b/i
+const byPriorityDefault = (a: Task, b: Task) => a.priority - b.priority || bySmart(a, b)
 
 export default function App() {
   const [view, setView] = useState<View>({ kind: 'today' })
@@ -106,7 +123,7 @@ export default function App() {
   const [filterDialog, setFilterDialog] = useState<{ filter?: Filter; order?: number } | null>(null)
   const [deletingFilter, setDeletingFilter] = useState<Filter | null>(null)
   const [insert, setInsert] = useState<{ anchorId: string; where: 'above' | 'below' } | null>(null)
-  const [displayPrefs, setDisplayPrefs] = useState<Record<string, boolean>>({})
+  const [displayPrefs, setDisplayPrefs] = useState<Record<string, DisplayPrefs>>({})
   const [query, setQuery] = useState('')
   const [searchCompleted, setSearchCompleted] = useState(false)
   const [reportProject, setReportProject] = useState('all')
@@ -187,8 +204,23 @@ export default function App() {
     })
   }
 
-  const showCompleted = displayPrefs[viewKey(view)] ?? readDisplay(viewKey(view))
   const today = todayStr()
+  const display = displayPrefs[viewKey(view)] ?? readDisplay(viewKey(view))
+  const setDisplay = (patch: Partial<DisplayPrefs>) => {
+    const next = patch === DEFAULT_DISPLAY ? DEFAULT_DISPLAY : { ...display, ...patch }
+    setDisplayPrefs((d) => ({ ...d, [viewKey(view)]: next }))
+    writeDisplay(viewKey(view), next)
+  }
+  const showCompleted = display.completed
+  const sorted = (list: Task[], base: (a: Task, b: Task) => number) => sortTasks(list, display.sorting, display.direction, base)
+  const grouped = (list: Task[], base: (a: Task, b: Task) => number, add?: (g: TaskGroup) => Group['add']): Group[] | null =>
+    display.grouping === 'none'
+      ? null
+      : groupTasks(list, display.grouping, today).map((g) => ({
+          ...g,
+          tasks: sorted(g.tasks, base),
+          add: add?.(g),
+        }))
   const project = view.kind === 'project' ? allProjects.find((p) => p.id === view.id) : undefined
   const filter = view.kind === 'filter' ? filters.find((f) => f.id === view.id) : undefined
   const todaysCompletions = completions.filter((c) => dayOf(c.completedAt) === today).sort((a, b) => b.completedAt - a.completedAt)
@@ -200,39 +232,58 @@ export default function App() {
       case 'project': {
         const projectId = view.kind === 'project' ? view.id : null
         if (project?.archived) {
-          const open = tasks.filter((t) => t.projectId === projectId && !t.completed && !t.deleted).sort(byOrder)
+          const open = tasks.filter((t) => t.projectId === projectId && !t.completed && !t.deleted).sort(byManual)
           return [{ key: 'list', title: null, tasks: open }]
         }
+        const list = active.filter((t) => t.projectId === projectId)
+        const byGroup = grouped(list, byManual, (g) => ({
+          projectId,
+          due: g.due ?? null,
+        }))
+        if (byGroup) return byGroup
         return [
           {
             key: 'list',
             title: null,
-            tasks: active.filter((t) => t.projectId === projectId).sort(byOrder),
+            tasks: sorted(list, byManual),
             completedTasks: showCompleted ? completedTasks.filter((t) => t.projectId === projectId) : undefined,
             add: { projectId, due: null },
           },
         ]
       }
-      case 'today':
+      case 'today': {
+        const byGroup = grouped(
+          active.filter((t) => t.due !== null && t.due <= today),
+          bySmart,
+          (g) => (g.overdue ? undefined : { projectId: null, due: g.due ?? today }),
+        )
+        if (byGroup) return byGroup
         return [
-          overdue,
+          { ...overdue, tasks: sorted(overdue.tasks, bySmart) },
           {
             key: today,
             title: formatDayHeading(today),
-            tasks: active.filter((t) => t.due === today),
+            tasks: sorted(
+              active.filter((t) => t.due === today),
+              bySmart,
+            ),
             completions: showCompleted ? todaysCompletions : undefined,
             add: { projectId: null, due: today },
           },
         ]
+      }
       case 'upcoming': {
         const days = new Set(Array.from({ length: 7 }, (_, i) => addDays(today, i)))
         for (const t of active) if (t.due && t.due >= today) days.add(t.due)
         return [
-          overdue,
+          { ...overdue, tasks: sorted(overdue.tasks, bySmart) },
           ...[...days].sort().map((day) => ({
             key: day,
             title: formatDayHeading(day),
-            tasks: active.filter((t) => t.due === day),
+            tasks: sorted(
+              active.filter((t) => t.due === day),
+              bySmart,
+            ),
             completions: showCompleted && day === today ? todaysCompletions : undefined,
             add: { projectId: null, due: day },
           })),
@@ -242,7 +293,16 @@ export default function App() {
         if (!filter) return []
         const r = runFilter(filter)
         if (!r.lists) return [{ key: 'error', title: null, error: r.error, tasks: [] }]
-        return r.lists.map((l, i) => ({ key: `list${i}`, title: r.lists.length > 1 ? l.label : null, tasks: [...l.tasks].sort(byDue) }))
+        const base = DATE_QUERY.test(filter.query) ? bySmart : byPriorityDefault
+        if (r.lists.length === 1) {
+          const byGroup = grouped(r.lists[0].tasks, base)
+          if (byGroup) return byGroup
+        }
+        return r.lists.map((l, i) => ({
+          key: `list${i}`,
+          title: r.lists.length > 1 ? l.label : null,
+          tasks: sorted(l.tasks, base),
+        }))
       }
       case 'search': {
         const q = query.trim().toLowerCase()
@@ -250,7 +310,16 @@ export default function App() {
         const match = (t: Task) => t.title.toLowerCase().includes(q) || (t.description ?? '').toLowerCase().includes(q)
         return [
           { key: 'results', title: null, tasks: active.filter(match) },
-          ...(searchCompleted ? [{ key: 'completed', title: 'Completed', tasks: [], completedTasks: completedTasks.filter(match) }] : []),
+          ...(searchCompleted
+            ? [
+                {
+                  key: 'completed',
+                  title: 'Completed',
+                  tasks: [],
+                  completedTasks: completedTasks.filter(match),
+                },
+              ]
+            : []),
         ]
       }
       default:
@@ -262,7 +331,9 @@ export default function App() {
   const flat = groups.flatMap((g) => [...g.tasks, ...(g.completedTasks ?? [])])
   const openIndex = openTaskId ? flat.findIndex((t) => t.id === openTaskId) : -1
   const showProjectLabel = view.kind !== 'project' && view.kind !== 'inbox'
-  const hasDisplay = ['inbox', 'project', 'today', 'upcoming'].includes(view.kind) && !project?.archived
+  const hasDisplay = ['inbox', 'project', 'today', 'upcoming', 'filter'].includes(view.kind) && !project?.archived
+  const defaultSortLabel = view.kind === 'filter' ? 'Default' : view.kind === 'today' || view.kind === 'upcoming' ? 'Smart' : 'Manual'
+  const displayChanges = countChanges(display)
   const counts = {
     inbox: active.filter((t) => t.projectId === null).length,
     today: active.filter((t) => t.due !== null && t.due <= today).length,
@@ -282,7 +353,11 @@ export default function App() {
   const nav = (v: View, label: string, count?: number, color?: string) => (
     <button key={viewKey(v)} className={sameView(v, view) ? 'nav active' : 'nav'} onClick={() => setView(v)}>
       <span>
-        {color && <span className="hash" style={{ color }}>#</span>}
+        {color && (
+          <span className="hash" style={{ color }}>
+            #
+          </span>
+        )}
         {label}
       </span>
       {count ? <span className="count">{count}</span> : null}
@@ -402,7 +477,14 @@ export default function App() {
           className="menu-item"
           onClick={run(async () => {
             const { name, query, description, color, favorite } = f
-            const id = await addFilter({ name: `Copy of ${name}`, query, description, color, favorite, order: filterOrderNear(f, 'below') })
+            const id = await addFilter({
+              name: `Copy of ${name}`,
+              query,
+              description,
+              color,
+              favorite,
+              order: filterOrderNear(f, 'below'),
+            })
             if (header) setView({ kind: 'filter', id })
           })}
         >
@@ -433,7 +515,9 @@ export default function App() {
           <li key={f.id} className="filter-row">
             <button className="nav" onClick={() => setView({ kind: 'filter', id: f.id })}>
               <span>
-                <span className="hash" style={{ color: colorHex(f.color) }}>◍</span>
+                <span className="hash" style={{ color: colorHex(f.color) }}>
+                  ◍
+                </span>
                 {f.name}
               </span>
               <span className="count">{filterCount(f) || ''}</span>
@@ -578,7 +662,9 @@ export default function App() {
             <li key={p.id} className="filter-row">
               <button className="nav" onClick={() => setView({ kind: 'project', id: p.id })}>
                 <span>
-                  <span className="hash" style={{ color: colorHex(p.color) }}>#</span>
+                  <span className="hash" style={{ color: colorHex(p.color) }}>
+                    #
+                  </span>
                   {p.name}
                 </span>
                 {!p.archived && <span className="count">{projectCount(p) || ''}</span>}
@@ -623,7 +709,9 @@ export default function App() {
                   onClick={() => setView({ kind: 'filter', id: f.id })}
                 >
                   <span>
-                    <span className="hash" style={{ color: colorHex(f.color) }}>◍</span>
+                    <span className="hash" style={{ color: colorHex(f.color) }}>
+                      ◍
+                    </span>
                     {f.name}
                   </span>
                   <span className="count">{filterCount(f) || ''}</span>
@@ -648,19 +736,58 @@ export default function App() {
         <header className="main-header">
           <h1>{title}</h1>
           {hasDisplay && (
-            <Menu label="Display" className="header-btn" title="View options">
+            <Menu label={displayChanges ? `Display · ${displayChanges}` : 'Display'} className="header-btn" title="View options">
               {() => (
-                <label className="menu-toggle">
-                  <span>Completed tasks</span>
-                  <input
-                    type="checkbox"
-                    checked={showCompleted}
-                    onChange={(e) => {
-                      setDisplayPrefs((d) => ({ ...d, [viewKey(view)]: e.target.checked }))
-                      writeDisplay(viewKey(view), e.target.checked)
-                    }}
-                  />
-                </label>
+                <div className="display-menu">
+                  <div className="menu-label">Sort</div>
+                  {view.kind !== 'upcoming' && (
+                    <label className="menu-select">
+                      <span>Grouping</span>
+                      <select value={display.grouping} onChange={(e) => setDisplay({ grouping: e.target.value as Grouping })}>
+                        <option value="none">None</option>
+                        <option value="date">Date</option>
+                        <option value="added">Date added</option>
+                        <option value="priority">Priority</option>
+                      </select>
+                    </label>
+                  )}
+                  <label className="menu-select">
+                    <span>Sorting</span>
+                    <select value={display.sorting} onChange={(e) => setDisplay({ sorting: e.target.value as Sorting })}>
+                      <option value="default">{defaultSortLabel}</option>
+                      <option value="name">Name</option>
+                      <option value="date">Date</option>
+                      <option value="added">Date added</option>
+                      <option value="priority">Priority</option>
+                    </select>
+                  </label>
+                  {display.sorting !== 'default' && (
+                    <label className="menu-select">
+                      <span>Direction</span>
+                      <select value={display.direction} onChange={(e) => setDisplay({ direction: e.target.value as Direction })}>
+                        <option value="asc">Ascending</option>
+                        <option value="desc">Descending</option>
+                      </select>
+                    </label>
+                  )}
+                  {view.kind !== 'filter' && (
+                    <>
+                      <hr />
+                      <label className="menu-toggle">
+                        <span>Completed tasks</span>
+                        <input type="checkbox" checked={showCompleted} onChange={(e) => setDisplay({ completed: e.target.checked })} />
+                      </label>
+                    </>
+                  )}
+                  {displayChanges > 0 && (
+                    <>
+                      <hr />
+                      <button className="menu-item" onClick={() => setDisplay(DEFAULT_DISPLAY)}>
+                        Reset all
+                      </button>
+                    </>
+                  )}
+                </div>
               )}
             </Menu>
           )}
@@ -769,7 +896,11 @@ export default function App() {
             const { project: existing, order } = projectDialog
             setProjectDialog(null)
             if (existing) await updateProject(existing.id, { name, color })
-            else setView({ kind: 'project', id: await addProject(name, color, order) })
+            else
+              setView({
+                kind: 'project',
+                id: await addProject(name, color, order),
+              })
           }}
         />
       )}
@@ -822,7 +953,11 @@ export default function App() {
             const { filter: existing, order } = filterDialog
             setFilterDialog(null)
             if (existing) await updateFilter(existing.id, fields)
-            else setView({ kind: 'filter', id: await addFilter({ ...fields, order }) })
+            else
+              setView({
+                kind: 'filter',
+                id: await addFilter({ ...fields, order }),
+              })
           }}
         />
       )}

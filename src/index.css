@@ -1348,3 +1348,23 @@ button.link {
 .nav-row .nav {
   width: 100%;
 }
+
+.display-menu {
+  min-width: 240px;
+}
+
+.menu-select {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 10px;
+}
+
+.menu-select select {
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 6px;
+}
