@@ -1,6 +1,6 @@
 use std::{collections::HashMap, time::Duration};
 
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -31,6 +31,16 @@ struct TokenResponse {
     refresh_token: Option<String>,
 }
 
+include!(concat!(env!("OUT_DIR"), "/client_secret.rs"));
+
+fn client_secret() -> String {
+    SECRET_DATA
+        .iter()
+        .zip(SECRET_KEY)
+        .map(|(d, k)| (d ^ k) as char)
+        .collect()
+}
+
 fn err(e: impl ToString) -> String {
     e.to_string()
 }
@@ -53,7 +63,10 @@ async fn token_request(params: &[(&str, &str)]) -> Result<TokenResponse, String>
         .await
         .map_err(err)?;
     if !res.status().is_success() {
-        return Err(format!("token request failed: {}", res.text().await.unwrap_or_default()));
+        return Err(format!(
+            "token request failed: {}",
+            res.text().await.unwrap_or_default()
+        ));
     }
     res.json().await.map_err(err)
 }
@@ -79,7 +92,11 @@ async fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, St
             query.get("code").map(|c| Ok(c.clone()))
         };
         let Some(result) = result else {
-            let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+            let _ = stream
+                .write_all(
+                    b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                )
+                .await;
             continue;
         };
 
@@ -101,13 +118,12 @@ async fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, St
 }
 
 #[tauri::command]
-pub async fn google_sign_in(
-    app: AppHandle,
-    client_id: String,
-    client_secret: String,
-) -> Result<AccessToken, String> {
+pub async fn google_sign_in(app: AppHandle, client_id: String) -> Result<AccessToken, String> {
     let listener = TcpListener::bind("127.0.0.1:0").await.map_err(err)?;
-    let redirect = format!("http://127.0.0.1:{}", listener.local_addr().map_err(err)?.port());
+    let redirect = format!(
+        "http://127.0.0.1:{}",
+        listener.local_addr().map_err(err)?.port()
+    );
     let verifier = random_string();
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
     let state = random_string();
@@ -126,7 +142,9 @@ pub async fn google_sign_in(
         ],
     )
     .map_err(err)?;
-    app.opener().open_url(url.as_str(), None::<&str>).map_err(err)?;
+    app.opener()
+        .open_url(url.as_str(), None::<&str>)
+        .map_err(err)?;
 
     let code = tokio::time::timeout(Duration::from_secs(300), wait_for_code(&listener, &state))
         .await
@@ -135,22 +153,24 @@ pub async fn google_sign_in(
     let token = token_request(&[
         ("code", &code),
         ("client_id", &client_id),
-        ("client_secret", &client_secret),
+        ("client_secret", &client_secret()),
         ("redirect_uri", &redirect),
         ("grant_type", "authorization_code"),
         ("code_verifier", &verifier),
     ])
     .await?;
-    let refresh = token.refresh_token.ok_or("Google returned no refresh token")?;
+    let refresh = token
+        .refresh_token
+        .ok_or("Google returned no refresh token")?;
     keyring()?.set_password(&refresh).map_err(err)?;
-    Ok(AccessToken { access_token: token.access_token, expires_in: token.expires_in })
+    Ok(AccessToken {
+        access_token: token.access_token,
+        expires_in: token.expires_in,
+    })
 }
 
 #[tauri::command]
-pub async fn google_access_token(
-    client_id: String,
-    client_secret: String,
-) -> Result<Option<AccessToken>, String> {
+pub async fn google_access_token(client_id: String) -> Result<Option<AccessToken>, String> {
     let entry = keyring()?;
     let refresh = match entry.get_password() {
         Ok(r) => r,
@@ -160,12 +180,15 @@ pub async fn google_access_token(
     match token_request(&[
         ("refresh_token", &refresh),
         ("client_id", &client_id),
-        ("client_secret", &client_secret),
+        ("client_secret", &client_secret()),
         ("grant_type", "refresh_token"),
     ])
     .await
     {
-        Ok(token) => Ok(Some(AccessToken { access_token: token.access_token, expires_in: token.expires_in })),
+        Ok(token) => Ok(Some(AccessToken {
+            access_token: token.access_token,
+            expires_in: token.expires_in,
+        })),
         Err(e) if e.contains("invalid_grant") => {
             let _ = entry.delete_credential();
             Ok(None)
@@ -178,7 +201,11 @@ pub async fn google_access_token(
 pub async fn google_sign_out() -> Result<(), String> {
     let entry = keyring()?;
     if let Ok(refresh) = entry.get_password() {
-        let _ = reqwest::Client::new().post(REVOKE_URL).form(&[("token", refresh.as_str())]).send().await;
+        let _ = reqwest::Client::new()
+            .post(REVOKE_URL)
+            .form(&[("token", refresh.as_str())])
+            .send()
+            .await;
     }
     match entry.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),

@@ -24,7 +24,7 @@ async function googleToken(): Promise<string> {
     method: 'POST',
     body: new URLSearchParams({
       client_id: env('VITE_GOOGLE_CLIENT_ID'),
-      client_secret: env('VITE_GOOGLE_CLIENT_SECRET'),
+      client_secret: env('GOOGLE_CLIENT_SECRET'),
       refresh_token: refresh,
       grant_type: 'refresh_token',
     }),

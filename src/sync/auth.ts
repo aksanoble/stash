@@ -1,7 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 
 const clientId: string | undefined = import.meta.env.VITE_GOOGLE_CLIENT_ID
-const clientSecret: string = import.meta.env.VITE_GOOGLE_CLIENT_SECRET ?? ''
 
 export const syncConfigured = Boolean(clientId)
 
@@ -19,7 +18,7 @@ function remember(t: AccessToken): string {
 
 export async function getToken(): Promise<string | null> {
   if (cached && cached.exp - 60_000 > Date.now()) return cached.token
-  const t = await invoke<AccessToken | null>('google_access_token', { clientId, clientSecret })
+  const t = await invoke<AccessToken | null>('google_access_token', { clientId })
   if (!t) {
     cached = null
     return null
@@ -32,7 +31,7 @@ export function clearToken() {
 }
 
 export async function signIn(): Promise<void> {
-  remember(await invoke<AccessToken>('google_sign_in', { clientId, clientSecret }))
+  remember(await invoke<AccessToken>('google_sign_in', { clientId }))
 }
 
 export async function signOut(): Promise<void> {
