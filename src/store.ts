@@ -27,9 +27,9 @@ export async function ensureProject(name: string): Promise<string> {
   return addProject(name)
 }
 
-export async function addProject(name: string, color = 'charcoal'): Promise<string> {
+export async function addProject(name: string, color = 'charcoal', order?: number): Promise<string> {
   const id = crypto.randomUUID()
-  const order = await db.projects.count()
+  order ??= await db.projects.count()
   await write('project', id, { name, color, archived: 0, order, deleted: 0, createdAt: now(), updatedAt: now() })
   return id
 }

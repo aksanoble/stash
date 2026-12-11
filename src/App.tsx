@@ -4,7 +4,7 @@ import { CompletionRow } from './components/CompletionRow'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { FilterDialog } from './components/FilterDialog'
 import { InlineAdd } from './components/InlineAdd'
-import { Menu } from './components/Menu'
+import { ContextMenu, Menu } from './components/Menu'
 import { ProjectDialog } from './components/ProjectDialog'
 import { QuickAddForm } from './components/QuickAddForm'
 import { SyncStatus } from './components/SyncStatus'
@@ -96,8 +96,12 @@ export default function App() {
   const [view, setView] = useState<View>({ kind: 'today' })
   const [quickAdd, setQuickAdd] = useState(false)
   const [openTaskId, setOpenTaskId] = useState<string | null>(null)
-  const [projectDialog, setProjectDialog] = useState<{ project?: Project } | null>(null)
+  const [projectDialog, setProjectDialog] = useState<{ project?: Project; order?: number } | null>(null)
   const [deletingProject, setDeletingProject] = useState<Project | null>(null)
+  const [archivingProject, setArchivingProject] = useState<Project | null>(null)
+  const [projectQuery, setProjectQuery] = useState('')
+  const [archivedOnly, setArchivedOnly] = useState(false)
+  const [projectCtx, setProjectCtx] = useState<{ project: Project; x: number; y: number } | null>(null)
   const [deletingTask, setDeletingTask] = useState<Task | null>(null)
   const [filterDialog, setFilterDialog] = useState<{ filter?: Filter; order?: number } | null>(null)
   const [deletingFilter, setDeletingFilter] = useState<Filter | null>(null)
@@ -195,6 +199,10 @@ export default function App() {
       case 'inbox':
       case 'project': {
         const projectId = view.kind === 'project' ? view.id : null
+        if (project?.archived) {
+          const open = tasks.filter((t) => t.projectId === projectId && !t.completed && !t.deleted).sort(byOrder)
+          return [{ key: 'list', title: null, tasks: open }]
+        }
         return [
           {
             key: 'list',
@@ -254,7 +262,7 @@ export default function App() {
   const flat = groups.flatMap((g) => [...g.tasks, ...(g.completedTasks ?? [])])
   const openIndex = openTaskId ? flat.findIndex((t) => t.id === openTaskId) : -1
   const showProjectLabel = view.kind !== 'project' && view.kind !== 'inbox'
-  const hasDisplay = ['inbox', 'project', 'today', 'upcoming'].includes(view.kind)
+  const hasDisplay = ['inbox', 'project', 'today', 'upcoming'].includes(view.kind) && !project?.archived
   const counts = {
     inbox: active.filter((t) => t.projectId === null).length,
     today: active.filter((t) => t.due !== null && t.due <= today).length,
@@ -293,6 +301,7 @@ export default function App() {
         onInsert={(task, where) => setInsert({ anchorId: task.id, where })}
         onDuplicate={(task) => duplicateTask(task, orderNear(g.tasks, task, 'below'))}
         onDelete={setDeletingTask}
+        readOnly={!!project?.archived}
       />
     )
     if (insert?.anchorId !== t.id) return item
@@ -451,44 +460,141 @@ export default function App() {
     </section>
   )
 
-  const renderProjects = () => (
-    <>
-      <ul className="project-list">
-        {projects.map((p) => (
-          <li key={p.id}>
-            <button className="nav" onClick={() => setView({ kind: 'project', id: p.id })}>
+  const projectOrderNear = (p: Project, where: 'above' | 'below') => {
+    const i = projects.findIndex((x) => x.id === p.id)
+    const other = projects[where === 'above' ? i - 1 : i + 1]
+    return other ? (p.order + other.order) / 2 : p.order + (where === 'above' ? -1 : 1)
+  }
+
+  const projectMenu = (p: Project, close: () => void, withInsert = true) => {
+    const run = (fn: () => unknown) => () => {
+      close()
+      fn()
+    }
+    if (p.archived) {
+      return (
+        <div className="task-menu">
+          <button className="menu-item" onClick={run(() => updateProject(p.id, { archived: 0 }))}>
+            <span>
+              <span className="mi-icon">⇪</span>Unarchive
+            </span>
+          </button>
+          <button className="menu-item danger" onClick={run(() => setDeletingProject(p))}>
+            <span>
+              <span className="mi-icon">🗑</span>Delete
+            </span>
+          </button>
+        </div>
+      )
+    }
+    return (
+      <div className="task-menu">
+        {withInsert && (
+          <>
+            <button className="menu-item" onClick={run(() => setProjectDialog({ order: projectOrderNear(p, 'above') }))}>
               <span>
-                <span className="hash" style={{ color: colorHex(p.color) }}>#</span>
-                {p.name}
+                <span className="mi-icon">↥</span>Add project above
               </span>
-              <span className="count">{active.filter((t) => t.projectId === p.id).length || ''}</span>
             </button>
-          </li>
-        ))}
-      </ul>
-      {!projects.length && <p className="empty">No projects yet.</p>}
-      {archived.length > 0 && (
-        <section>
-          <h2>Archived</h2>
-          <ul className="project-list">
-            {archived.map((p) => (
-              <li key={p.id} className="archived-row">
+            <button className="menu-item" onClick={run(() => setProjectDialog({ order: projectOrderNear(p, 'below') }))}>
+              <span>
+                <span className="mi-icon">↧</span>Add project below
+              </span>
+            </button>
+            <hr />
+          </>
+        )}
+        <button className="menu-item" onClick={run(() => setProjectDialog({ project: p }))}>
+          <span>
+            <span className="mi-icon">✎</span>Edit
+          </span>
+        </button>
+        <button className="menu-item" onClick={run(() => updateProject(p.id, { favorite: p.favorite ? 0 : 1 }))}>
+          <span>
+            <span className="mi-icon">{p.favorite ? '♥' : '♡'}</span>
+            {p.favorite ? 'Remove from favorites' : 'Add to favorites'}
+          </span>
+        </button>
+        <hr />
+        <button className="menu-item" onClick={run(() => setArchivingProject(p))}>
+          <span>
+            <span className="mi-icon">▣</span>Archive
+          </span>
+        </button>
+        <button className="menu-item danger" onClick={run(() => setDeletingProject(p))}>
+          <span>
+            <span className="mi-icon">🗑</span>Delete
+          </span>
+        </button>
+      </div>
+    )
+  }
+
+  const projectCount = (p: Project) => active.filter((t) => t.projectId === p.id).length
+
+  const projectRow = (p: Project, key = p.id) => (
+    <div
+      key={key}
+      className={projectCtx?.project.id === p.id ? 'nav-row open' : 'nav-row'}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        setProjectCtx({ project: p, x: e.clientX, y: e.clientY })
+      }}
+    >
+      {nav({ kind: 'project', id: p.id }, p.name, projectCount(p), colorHex(p.color))}
+      <button
+        className="icon-btn row-menu"
+        title="More project actions"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          setProjectCtx({ project: p, x: r.left, y: r.bottom + 4 })
+        }}
+      >
+        •••
+      </button>
+    </div>
+  )
+
+  const renderProjects = () => {
+    const q = projectQuery.trim().toLowerCase()
+    const list = (archivedOnly ? archived : projects).filter((p) => p.name.toLowerCase().includes(q))
+    return (
+      <>
+        <div className="search-bar">
+          <input value={projectQuery} onChange={(e) => setProjectQuery(e.target.value)} placeholder="Search projects" />
+        </div>
+        <div className="projects-bar">
+          <label className="toggle-label">
+            <input type="checkbox" className="toggle" checked={archivedOnly} onChange={(e) => setArchivedOnly(e.target.checked)} />
+            Archived projects only
+          </label>
+          {!archivedOnly && <button onClick={() => setProjectDialog({})}>+ Add project</button>}
+        </div>
+        <h2>
+          {list.length} {list.length === 1 ? 'project' : 'projects'}
+        </h2>
+        <ul className="project-list">
+          {list.map((p) => (
+            <li key={p.id} className="filter-row">
+              <button className="nav" onClick={() => setView({ kind: 'project', id: p.id })}>
                 <span>
                   <span className="hash" style={{ color: colorHex(p.color) }}>#</span>
                   {p.name}
                 </span>
-                <span className="spacer" />
-                <button onClick={() => updateProject(p.id, { archived: 0 })}>Unarchive</button>
-                <button className="danger" onClick={() => setDeletingProject(p)}>
-                  Delete
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
-  )
+                {!p.archived && <span className="count">{projectCount(p) || ''}</span>}
+              </button>
+              <span className="row-actions">
+                <Menu label="•••" title="More project actions">
+                  {(close) => projectMenu(p, close, false)}
+                </Menu>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {!list.length && <p className="empty">{archivedOnly ? 'No archived projects.' : 'No projects yet.'}</p>}
+      </>
+    )
+  }
 
   return (
     <div className="app">
@@ -507,9 +613,7 @@ export default function App() {
             <div className="sidebar-heading">
               <span className="heading-link">Favorites</span>
             </div>
-            {projects
-              .filter((p) => p.favorite)
-              .map((p) => nav({ kind: 'project', id: p.id }, p.name, active.filter((t) => t.projectId === p.id).length, colorHex(p.color)))}
+            {projects.filter((p) => p.favorite).map((p) => projectRow(p, `fav:${p.id}`))}
             {filters
               .filter((f) => f.favorite)
               .map((f) => (
@@ -535,9 +639,7 @@ export default function App() {
             +
           </button>
         </div>
-        {projects.map((p) =>
-          nav({ kind: 'project', id: p.id }, p.name, active.filter((t) => t.projectId === p.id).length, colorHex(p.color)),
-        )}
+        {projects.map((p) => projectRow(p))}
         <span className="spacer" />
         <SyncStatus />
       </aside>
@@ -569,47 +671,7 @@ export default function App() {
           )}
           {project && (
             <Menu label="•••" className="header-btn" title="More project actions">
-              {(close) => (
-                <>
-                  <button
-                    className="menu-item"
-                    onClick={() => {
-                      close()
-                      setProjectDialog({ project })
-                    }}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    className="menu-item"
-                    onClick={() => {
-                      close()
-                      updateProject(project.id, { favorite: project.favorite ? 0 : 1 })
-                    }}
-                  >
-                    {project.favorite ? 'Remove from favorites' : 'Add to favorites'}
-                  </button>
-                  <button
-                    className="menu-item"
-                    onClick={async () => {
-                      close()
-                      await updateProject(project.id, { archived: 1 })
-                      setView({ kind: 'inbox' })
-                    }}
-                  >
-                    Archive
-                  </button>
-                  <button
-                    className="menu-item danger"
-                    onClick={() => {
-                      close()
-                      setDeletingProject(project)
-                    }}
-                  >
-                    Delete
-                  </button>
-                </>
-              )}
+              {(close) => projectMenu(project, close, false)}
             </Menu>
           )}
         </header>
@@ -621,6 +683,15 @@ export default function App() {
               <input type="checkbox" checked={searchCompleted} onChange={(e) => setSearchCompleted(e.target.checked)} />
               Search completed tasks
             </label>
+          </div>
+        )}
+
+        {!!project?.archived && (
+          <div className="archived-banner">
+            <span>▣ This project is archived</span>
+            <button className="primary" onClick={() => updateProject(project.id, { archived: 0 })}>
+              Unarchive
+            </button>
           </div>
         )}
 
@@ -695,12 +766,34 @@ export default function App() {
           project={projectDialog.project}
           onCancel={() => setProjectDialog(null)}
           onSave={async (name, color) => {
-            const existing = projectDialog.project
+            const { project: existing, order } = projectDialog
             setProjectDialog(null)
             if (existing) await updateProject(existing.id, { name, color })
-            else setView({ kind: 'project', id: await addProject(name, color) })
+            else setView({ kind: 'project', id: await addProject(name, color, order) })
           }}
         />
+      )}
+
+      {projectCtx && (
+        <ContextMenu x={projectCtx.x} y={projectCtx.y} onClose={() => setProjectCtx(null)}>
+          {(close) => projectMenu(projectCtx.project, close)}
+        </ContextMenu>
+      )}
+
+      {archivingProject && (
+        <ConfirmDialog
+          title="Archive project?"
+          confirmLabel="Archive"
+          onCancel={() => setArchivingProject(null)}
+          onConfirm={async () => {
+            const p = archivingProject
+            setArchivingProject(null)
+            await updateProject(p.id, { archived: 1 })
+          }}
+        >
+          <strong>{archivingProject.name}</strong> and its tasks will be hidden from your views. You can unarchive it anytime from My
+          Projects.
+        </ConfirmDialog>
       )}
 
       {deletingProject && (

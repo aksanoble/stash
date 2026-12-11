@@ -12,9 +12,10 @@ interface Props extends Omit<TaskActions, 'onEdit'> {
   projects: Project[]
   onOpen: (task: Task) => void
   onToggle: (task: Task) => void
+  readOnly?: boolean
 }
 
-export function TaskItem({ task, project, projects, onOpen, onToggle, ...actions }: Props) {
+export function TaskItem({ task, project, projects, onOpen, onToggle, readOnly, ...actions }: Props) {
   const [editing, setEditing] = useState(false)
   const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null)
   const overdue = !task.completed && task.due !== null && task.due < todayStr()
@@ -26,6 +27,7 @@ export function TaskItem({ task, project, projects, onOpen, onToggle, ...actions
     <li
       className={task.completed ? 'task done' : 'task'}
       onContextMenu={(e) => {
+        if (readOnly) return
         e.preventDefault()
         setCtx({ x: e.clientX, y: e.clientY })
       }}
@@ -33,9 +35,10 @@ export function TaskItem({ task, project, projects, onOpen, onToggle, ...actions
       <button
         className={`check p${task.priority}${task.completed ? ' checked' : ''}`}
         aria-label={task.completed ? 'Mark incomplete' : 'Complete'}
+        disabled={readOnly}
         onClick={() => onToggle(task)}
       />
-      <div className="task-body" onClick={() => onOpen(task)}>
+      <div className={readOnly ? 'task-body static' : 'task-body'} onClick={() => !readOnly && onOpen(task)}>
         <div className="task-title">{task.title}</div>
         {task.description && <div className="task-desc">{task.description}</div>}
         {(task.due || project) && (
@@ -56,7 +59,7 @@ export function TaskItem({ task, project, projects, onOpen, onToggle, ...actions
           </div>
         )}
       </div>
-      {!task.completed && (
+      {!task.completed && !readOnly && (
         <div className="task-actions">
           <button className="icon-btn" title="Edit" onClick={() => setEditing(true)}>
             ✎
