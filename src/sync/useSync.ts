@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { db } from '../db'
 import * as auth from './auth'
-import { AuthError } from './drive'
+import { AuthError, profile as fetchProfile, type Profile } from './drive'
 import { resetSync, seedOutbox, syncOnce } from './engine'
 
 export type SyncStatus = 'unconfigured' | 'signed-out' | 'signing-in' | 'syncing' | 'synced' | 'error'
@@ -28,7 +28,28 @@ async function syncWithRetry(): Promise<boolean> {
   return true
 }
 
+const PROFILE_KEY = 'profile'
+
+function readProfile(): Profile | null {
+  try {
+    return JSON.parse(localStorage.getItem(PROFILE_KEY) ?? 'null')
+  } catch {
+    return null
+  }
+}
+
+function writeProfile(p: Profile | null) {
+  try {
+    if (p) localStorage.setItem(PROFILE_KEY, JSON.stringify(p))
+    else localStorage.removeItem(PROFILE_KEY)
+  } catch {
+    // profile is cosmetic
+  }
+}
+
 export function useSync() {
+  const [profile, setProfile] = useState(readProfile)
+  const profileFetched = useRef(false)
   const [state, setState] = useState<SyncState>({ status: auth.syncConfigured ? 'signed-out' : 'unconfigured' })
   const running = useRef(false)
   const again = useRef(false)
@@ -50,6 +71,17 @@ export function useSync() {
           return
         }
         setState({ status: 'synced', lastSynced: Date.now() })
+        if (!profileFetched.current) {
+          profileFetched.current = true
+          const token = await auth.getToken()
+          if (token)
+            fetchProfile(token)
+              .then((p) => {
+                setProfile(p)
+                writeProfile(p)
+              })
+              .catch(() => (profileFetched.current = false))
+        }
       } while (again.current)
     } catch (e) {
       setState((s) => ({ ...s, status: 'error', error: e instanceof Error ? e.message : String(e) }))
@@ -89,8 +121,11 @@ export function useSync() {
   const signOut = async () => {
     await auth.signOut()
     await resetSync()
+    setProfile(null)
+    writeProfile(null)
+    profileFetched.current = false
     setState({ status: 'signed-out' })
   }
 
-  return { state, pending, signIn, signOut, syncNow: run }
+  return { state, pending, profile, signIn, signOut, syncNow: run }
 }

@@ -33,6 +33,20 @@ export async function listFiles(token: string): Promise<DriveFile[]> {
   return files
 }
 
+export interface Profile {
+  name: string
+  email: string
+  photo?: string
+}
+
+export async function profile(token: string): Promise<Profile> {
+  const { user } = await request<{ user: { displayName: string; emailAddress: string; photoLink?: string } }>(
+    token,
+    `${API}/about?fields=user(displayName,emailAddress,photoLink)`,
+  )
+  return { name: user.displayName, email: user.emailAddress, photo: user.photoLink }
+}
+
 export async function startPageToken(token: string): Promise<string> {
   const res = await request<{ startPageToken: string }>(token, `${API}/changes/startPageToken`)
   return res.startPageToken

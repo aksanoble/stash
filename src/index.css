@@ -583,26 +583,6 @@ html.quickadd .quick-add {
   height: 100%;
 }
 
-/* Sync */
-
-.sync {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex: 1;
-  padding: 8px 0;
-  font-size: 12px;
-}
-
-.sync button {
-  font-size: 12px;
-}
-
-.sync-label.error {
-  color: var(--overdue);
-}
-
 button.link {
   border: none;
   padding: 0;
@@ -1689,11 +1669,106 @@ button.link {
   width: 60%;
 }
 
-.sidebar-foot {
+/* Profile */
+
+.sidebar-top {
   display: flex;
   align-items: center;
-  gap: 4px;
-  border-top: 1px solid var(--divider);
-  margin-top: 12px;
-  padding-top: 4px;
+  margin-bottom: 8px;
+}
+
+.profile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  padding: 4px 6px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.profile-btn:hover {
+  background: var(--nav-hover);
+}
+
+.profile-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.avatar-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--overdue);
+  box-shadow: 0 0 0 2px var(--sidebar);
+}
+
+.profile-menu {
+  width: 280px;
+}
+
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+}
+
+.profile-id {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.profile-id span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.profile-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 6px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.menu-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.menu-hint.error {
+  color: var(--overdue);
 }

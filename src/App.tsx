@@ -6,8 +6,8 @@ import { FilterDialog } from './components/FilterDialog'
 import { InlineAdd } from './components/InlineAdd'
 import { ContextMenu, Menu } from './components/Menu'
 import { ProjectDialog } from './components/ProjectDialog'
+import { ProfileMenu } from './components/ProfileMenu'
 import { QuickAddForm } from './components/QuickAddForm'
-import { SyncStatus } from './components/SyncStatus'
 import { TaskItem } from './components/TaskItem'
 import { TaskView } from './components/TaskView'
 import { ThemeDialog } from './components/ThemeDialog'
@@ -730,6 +730,9 @@ export default function App() {
   return (
     <div className="app">
       <aside className="sidebar">
+        <div className="sidebar-top">
+          <ProfileMenu onTheme={() => setThemeOpen(true)} onReporting={() => setView({ kind: 'reporting' })} />
+        </div>
         <button className="add-task" onClick={() => setQuickAdd(true)}>
           <span className="plus-circle">
             <Icon name="plus" size={16} />
@@ -758,17 +761,10 @@ export default function App() {
             My Projects
           </button>
           <button className="icon reveal" aria-label="Add project" title="Add project" onClick={() => setProjectDialog({})}>
-            +
+            <Icon name="plus" size={18} />
           </button>
         </div>
         {projects.map((p) => projectRow(p))}
-        <span className="spacer" />
-        <div className="sidebar-foot">
-          <button className="icon-btn" title="Theme" aria-label="Theme" onClick={() => setThemeOpen(true)}>
-            <Icon name="theme" size={18} />
-          </button>
-          <SyncStatus />
-        </div>
       </aside>
 
       <main className="main">
