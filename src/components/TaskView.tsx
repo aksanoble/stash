@@ -7,6 +7,7 @@ import { deleteTask, updateTask } from '../store'
 import { ConfirmDialog } from './ConfirmDialog'
 import { DatePicker } from './DatePicker'
 import { Menu } from './Menu'
+import { Icon } from './Icon'
 
 interface Props {
   taskId: string
@@ -67,16 +68,19 @@ export function TaskView({ taskId, projects, onClose, onPrev, onNext, onToggle }
       <div className="task-view">
         <div className="tv-header">
           <span className="tv-crumb">
-            <span style={{ color: colorHex(project?.color) }}>#</span> {project?.name ?? 'Inbox'}
+            <span style={{ color: colorHex(project?.color) }}>
+              <Icon name={project ? 'hash' : 'inbox'} size={16} />
+            </span>{' '}
+            {project?.name ?? 'Inbox'}
           </span>
           <span className="spacer" />
           <button className="icon-btn" title="Previous task" disabled={!onPrev} onClick={onPrev}>
-            ⌃
+            <Icon name="chevronUp" size={18} />
           </button>
-          <button className="icon-btn flip" title="Next task" disabled={!onNext} onClick={onNext}>
-            ⌃
+          <button className="icon-btn" title="Next task" disabled={!onNext} onClick={onNext}>
+            <Icon name="chevronDown" size={18} />
           </button>
-          <Menu label="•••" title="More actions">
+          <Menu label={<Icon name="more" size={18} />} title="More actions">
             {(close) => (
               <button
                 className="menu-item danger"
@@ -90,7 +94,7 @@ export function TaskView({ taskId, projects, onClose, onPrev, onNext, onToggle }
             )}
           </Menu>
           <button className="icon-btn" title="Close" onClick={onClose}>
-            ✕
+            <Icon name="close" size={18} />
           </button>
         </div>
 

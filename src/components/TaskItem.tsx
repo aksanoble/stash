@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import type { Project, Task } from '../db'
-import { formatDue, todayStr } from '../lib/dates'
+import { addDays, formatDue, todayStr, type DateStr } from '../lib/dates'
 import { updateTask } from '../store'
 import { DatePanel } from './DatePanel'
+import { Icon } from './Icon'
 import { ContextMenu, Menu } from './Menu'
 import { TaskMenu, type TaskActions } from './TaskMenu'
 
@@ -15,10 +16,17 @@ interface Props extends Omit<TaskActions, 'onEdit'> {
   readOnly?: boolean
 }
 
+function dueClass(due: DateStr): string {
+  const today = todayStr()
+  if (due < today) return 'due overdue'
+  if (due === today) return 'due today'
+  if (due === addDays(today, 1)) return 'due tomorrow'
+  return due <= addDays(today, 6) ? 'due week' : 'due'
+}
+
 export function TaskItem({ task, project, projects, onOpen, onToggle, readOnly, ...actions }: Props) {
   const [editing, setEditing] = useState(false)
   const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null)
-  const overdue = !task.completed && task.due !== null && task.due < todayStr()
   const menuProps = { task, projects, onEdit: () => setEditing(true), ...actions }
 
   if (editing) return <TaskEditRow task={task} onClose={() => setEditing(false)} />
@@ -44,16 +52,20 @@ export function TaskItem({ task, project, projects, onOpen, onToggle, readOnly, 
         {(task.due || project) && (
           <div className="task-meta">
             {task.due && !task.completed ? (
-              <span className={overdue ? 'due overdue' : 'due'}>
+              <span className={dueClass(task.due)}>
+                <Icon name="calendar" size={14} />
                 {formatDue(task.due, task.dueTime)}
-                {task.recurrence && ' ↻'}
+                {task.recurrence && <Icon name="repeat" size={14} />}
               </span>
             ) : (
               <span />
             )}
             {project && (
               <span className="proj">
-                {project.name} <span style={{ color: project.color }}>#</span>
+                {project.name}
+                <span style={{ color: project.color }}>
+                  <Icon name={project.name === 'Inbox' ? 'inbox' : 'hash'} size={14} />
+                </span>
               </span>
             )}
           </div>
@@ -62,9 +74,9 @@ export function TaskItem({ task, project, projects, onOpen, onToggle, readOnly, 
       {!task.completed && !readOnly && (
         <div className="task-actions">
           <button className="icon-btn" title="Edit" onClick={() => setEditing(true)}>
-            ✎
+            <Icon name="edit" size={18} />
           </button>
-          <Menu label="▦" title="Set due date">
+          <Menu label={<Icon name="calendar" size={18} />} title="Set due date">
             {(close) => (
               <DatePanel
                 value={{ due: task.due, time: task.dueTime, recurrence: task.recurrence }}
@@ -73,7 +85,7 @@ export function TaskItem({ task, project, projects, onOpen, onToggle, readOnly, 
               />
             )}
           </Menu>
-          <Menu label="•••" title="More actions">
+          <Menu label={<Icon name="more" size={18} />} title="More actions">
             {(close) => <TaskMenu {...menuProps} close={close} />}
           </Menu>
         </div>

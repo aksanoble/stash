@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { addDays, addMonths, formatDue, formatTime, fromDateStr, toDateStr, todayStr, type DateStr } from '../lib/dates'
 import { parseDue } from '../lib/parse'
 import { customRecurrence, firstOccurrence, repeatPresets, type Recurrence } from '../lib/recurrence'
+import { Icon } from './Icon'
 
 export interface DueValue {
   due: DateStr | null
@@ -16,12 +17,14 @@ const weekday = (d: DateStr) => WEEKDAY[fromDateStr(d).getDay()]
 
 export function quickDates(today: DateStr) {
   const dow = fromDateStr(today).getDay()
-  return [
-    { name: 'Today', icon: '▣', date: today, hint: weekday(today) },
-    { name: 'Tomorrow', icon: '☀', date: addDays(today, 1), hint: weekday(addDays(today, 1)) },
-    { name: 'This weekend', icon: '⛱', date: addDays(today, (6 - dow + 7) % 7), hint: 'Sat' },
-    { name: 'Next week', icon: '→', date: addDays(today, (8 - dow) % 7 || 7), hint: '' },
-  ].map((q) => ({ ...q, hint: q.hint || `${weekday(q.date)} ${fromDateStr(q.date).getDate()} ${MONTH[fromDateStr(q.date).getMonth()]}` }))
+  return (
+    [
+      { name: 'Today', icon: 'today', date: today, hint: weekday(today) },
+      { name: 'Tomorrow', icon: 'sun', date: addDays(today, 1), hint: weekday(addDays(today, 1)) },
+      { name: 'This weekend', icon: 'weekend', date: addDays(today, (6 - dow + 7) % 7), hint: 'Sat' },
+      { name: 'Next week', icon: 'nextWeek', date: addDays(today, (8 - dow) % 7 || 7), hint: '' },
+    ] as const
+  ).map((q) => ({ ...q, hint: q.hint || `${weekday(q.date)} ${fromDateStr(q.date).getDate()} ${MONTH[fromDateStr(q.date).getMonth()]}` }))
 }
 
 function monthDays(month: DateStr): (DateStr | null)[] {
@@ -67,7 +70,9 @@ export function DatePanel({ value, onChange, onClose }: Props) {
           autoFocus
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={value.due ? `${formatDue(value.due, value.time)}${value.recurrence ? ` · ${value.recurrence.text}` : ''}` : 'Type a date'}
+          placeholder={
+            value.due ? `${formatDue(value.due, value.time)}${value.recurrence ? ` · ${value.recurrence.text}` : ''}` : 'Type a date'
+          }
         />
       </form>
       {text.trim() && (
@@ -81,7 +86,9 @@ export function DatePanel({ value, onChange, onClose }: Props) {
       {quickDates(today).map((q) => (
         <button key={q.name} type="button" className="menu-item" onClick={() => pick(q.date)}>
           <span>
-            <span className="mi-icon">{q.icon}</span>
+            <span className={`mi-icon qd-${q.icon}`}>
+              <Icon name={q.icon} size={18} />
+            </span>
             {q.name}
           </span>
           <span className="muted">{q.hint}</span>
@@ -89,7 +96,10 @@ export function DatePanel({ value, onChange, onClose }: Props) {
       ))}
       <button type="button" className="menu-item" onClick={() => apply({ due: null, time: null, recurrence: null })}>
         <span>
-          <span className="mi-icon">⊘</span>No date
+          <span className="mi-icon">
+            <Icon name="close" size={18} />
+          </span>
+          No date
         </span>
       </button>
 
@@ -99,7 +109,12 @@ export function DatePanel({ value, onChange, onClose }: Props) {
             {MONTH[fromDateStr(month).getMonth()]} {fromDateStr(month).getFullYear()}
           </strong>
           <span className="spacer" />
-          <button type="button" className="icon-btn" disabled={month <= today.slice(0, 8) + '01'} onClick={() => setMonth(addMonths(month, -1))}>
+          <button
+            type="button"
+            className="icon-btn"
+            disabled={month <= today.slice(0, 8) + '01'}
+            onClick={() => setMonth(addMonths(month, -1))}
+          >
             ‹
           </button>
           <button type="button" className="icon-btn" onClick={() => setMonth(today.slice(0, 8) + '01')}>
@@ -135,10 +150,14 @@ export function DatePanel({ value, onChange, onClose }: Props) {
 
       <div className="dp-actions">
         <button type="button" className={panel === 'time' ? 'active' : ''} onClick={() => setPanel(panel === 'time' ? 'none' : 'time')}>
-          ◷ {value.time ? formatTime(value.time) : 'Time'}
+          <Icon name="clock" size={16} /> {value.time ? formatTime(value.time) : 'Time'}
         </button>
-        <button type="button" className={panel === 'repeat' ? 'active' : ''} onClick={() => setPanel(panel === 'repeat' ? 'none' : 'repeat')}>
-          ↻ {value.recurrence ? value.recurrence.text : 'Repeat'}
+        <button
+          type="button"
+          className={panel === 'repeat' ? 'active' : ''}
+          onClick={() => setPanel(panel === 'repeat' ? 'none' : 'repeat')}
+        >
+          <Icon name="repeat" size={16} /> {value.recurrence ? value.recurrence.text : 'Repeat'}
         </button>
       </div>
 

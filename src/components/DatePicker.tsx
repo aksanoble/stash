@@ -1,6 +1,7 @@
 import { formatDue } from '../lib/dates'
 import { DatePanel, type DueValue } from './DatePanel'
 import { Menu } from './Menu'
+import { Icon } from './Icon'
 
 interface Props {
   value: DueValue
@@ -14,8 +15,9 @@ export function DatePicker({ value, onChange }: Props) {
       align="left"
       label={
         <>
+          <Icon name="calendar" size={16} />
           {value.due ? formatDue(value.due, value.time) : 'No date'}
-          {value.recurrence && <span className="muted"> ↻</span>}
+          {value.recurrence && <Icon name="repeat" size={14} />}
         </>
       }
     >

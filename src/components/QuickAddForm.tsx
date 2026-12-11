@@ -7,6 +7,7 @@ import { addTask } from '../store'
 import { DatePanel, type DueValue } from './DatePanel'
 import { Menu } from './Menu'
 import { ProjectPicker } from './ProjectPicker'
+import { Icon } from './Icon'
 
 interface Props {
   defaultProjectId?: string | null
@@ -73,7 +74,12 @@ export function QuickAddForm({
   const mirrorRef = useRef<HTMLDivElement>(null)
   const projects = useLiveQuery(() => db.projects.where('deleted').equals(0).sortBy('order'), []) ?? []
   const parsed = useMemo(() => {
-    const p = parseQuickAdd(text, projects.map((p) => p.name), new Date(), { dates: !datesOff })
+    const p = parseQuickAdd(
+      text,
+      projects.map((p) => p.name),
+      new Date(),
+      { dates: !datesOff },
+    )
     if (p.due || datesOff) return p
     if (pickedDue) return { ...p, due: pickedDue.due, time: pickedDue.time, recurrence: pickedDue.recurrence }
     return defaultDue ? { ...p, due: defaultDue } : p
@@ -137,7 +143,13 @@ export function QuickAddForm({
           <Menu
             className="chip-btn"
             align="left"
-            label={parsed.due ? `${parsed.recurrence ? '↻ ' : ''}${formatDue(parsed.due, parsed.time)}` : '▦ Date'}
+            label={
+              <>
+                <Icon name="calendar" size={16} />
+                {parsed.due ? formatDue(parsed.due, parsed.time) : 'Date'}
+                {parsed.recurrence && <Icon name="repeat" size={14} />}
+              </>
+            }
           >
             {(close) => (
               <DatePanel
@@ -164,12 +176,21 @@ export function QuickAddForm({
                 setPickedDue(undefined)
               }}
             >
-              ✕
+              <Icon name="close" size={14} />
             </button>
           )}
         </span>
         <span className="chip">
-          <Menu className="chip-btn" align="left" label={<><span className="muted">#</span> {projectLabel}{isNew && <span className="muted"> (new)</span>}</>}>
+          <Menu
+            className="chip-btn"
+            align="left"
+            label={
+              <>
+                <Icon name={projectId ? 'hash' : 'inbox'} size={16} /> {projectLabel}
+                {isNew && <span className="muted"> (new)</span>}
+              </>
+            }
+          >
             {(close) => (
               <ProjectPicker
                 projects={projects.filter((p) => !p.archived)}
@@ -198,7 +219,7 @@ export function QuickAddForm({
         ) : (
           <>
             <button type="button" className="qa-close" aria-label="Close" onClick={onCancel}>
-              ✕
+              <Icon name="close" size={14} />
             </button>
             <button type="submit" className="qa-submit" aria-label="Add task" disabled={!parsed.title}>
               ↑

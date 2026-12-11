@@ -10,6 +10,7 @@ import { QuickAddForm } from './components/QuickAddForm'
 import { SyncStatus } from './components/SyncStatus'
 import { TaskItem } from './components/TaskItem'
 import { TaskView } from './components/TaskView'
+import { ThemeDialog } from './components/ThemeDialog'
 import { db, type Completion, type Filter, type Project, type Task } from './db'
 import { colorHex } from './lib/colors'
 import { applyFilter, type FilterContext } from './lib/filter'
@@ -40,6 +41,7 @@ import {
   updateFilter,
   updateProject,
 } from './store'
+import { Icon, type IconName } from './components/Icon'
 
 type View =
   | { kind: 'inbox' }
@@ -117,6 +119,7 @@ export default function App() {
   const [deletingProject, setDeletingProject] = useState<Project | null>(null)
   const [archivingProject, setArchivingProject] = useState<Project | null>(null)
   const [projectQuery, setProjectQuery] = useState('')
+  const [themeOpen, setThemeOpen] = useState(false)
   const [archivedOnly, setArchivedOnly] = useState(false)
   const [projectCtx, setProjectCtx] = useState<{ project: Project; x: number; y: number } | null>(null)
   const [deletingTask, setDeletingTask] = useState<Task | null>(null)
@@ -350,15 +353,17 @@ export default function App() {
     filter: filter?.name ?? '',
   }[view.kind]
 
-  const nav = (v: View, label: string, count?: number, color?: string) => (
+  const titleIcon = (
+    { today: 'today', inbox: 'inbox', upcoming: 'upcoming', project: 'hash', filter: 'filter' } as Record<string, IconName>
+  )[view.kind]
+
+  const nav = (v: View, label: string, icon: IconName, count?: number, color?: string) => (
     <button key={viewKey(v)} className={sameView(v, view) ? 'nav active' : 'nav'} onClick={() => setView(v)}>
-      <span>
-        {color && (
-          <span className="hash" style={{ color }}>
-            #
-          </span>
-        )}
-        {label}
+      <span className="nav-label">
+        <span className="nav-icon" style={color ? { color } : undefined}>
+          <Icon name={icon} />
+        </span>
+        <span className="nav-text">{label}</span>
       </span>
       {count ? <span className="count">{count}</span> : null}
     </button>
@@ -451,12 +456,18 @@ export default function App() {
           <>
             <button className="menu-item" onClick={run(() => setFilterDialog({ order: filterOrderNear(f, 'above') }))}>
               <span>
-                <span className="mi-icon">↥</span>Add filter above
+                <span className="mi-icon">
+                  <Icon name="above" size={18} />
+                </span>
+                Add filter above
               </span>
             </button>
             <button className="menu-item" onClick={run(() => setFilterDialog({ order: filterOrderNear(f, 'below') }))}>
               <span>
-                <span className="mi-icon">↧</span>Add filter below
+                <span className="mi-icon">
+                  <Icon name="below" size={18} />
+                </span>
+                Add filter below
               </span>
             </button>
             <hr />
@@ -464,12 +475,17 @@ export default function App() {
         )}
         <button className="menu-item" onClick={run(() => setFilterDialog({ filter: f }))}>
           <span>
-            <span className="mi-icon">✎</span>Edit
+            <span className="mi-icon">
+              <Icon name="edit" size={18} />
+            </span>
+            Edit
           </span>
         </button>
         <button className="menu-item" onClick={run(() => updateFilter(f.id, { favorite: f.favorite ? 0 : 1 }))}>
           <span>
-            <span className="mi-icon">{f.favorite ? '♥' : '♡'}</span>
+            <span className="mi-icon">
+              <Icon name={f.favorite ? 'heartFilled' : 'heart'} size={18} />
+            </span>
             {f.favorite ? 'Remove from favorites' : 'Add to favorites'}
           </span>
         </button>
@@ -489,13 +505,19 @@ export default function App() {
           })}
         >
           <span>
-            <span className="mi-icon">⧉</span>Duplicate
+            <span className="mi-icon">
+              <Icon name="duplicate" size={18} />
+            </span>
+            Duplicate
           </span>
         </button>
         <hr />
         <button className="menu-item danger" onClick={run(() => setDeletingFilter(f))}>
           <span>
-            <span className="mi-icon">🗑</span>Delete
+            <span className="mi-icon">
+              <Icon name="trash" size={18} />
+            </span>
+            Delete
           </span>
         </button>
       </div>
@@ -514,9 +536,9 @@ export default function App() {
         {filters.map((f) => (
           <li key={f.id} className="filter-row">
             <button className="nav" onClick={() => setView({ kind: 'filter', id: f.id })}>
-              <span>
-                <span className="hash" style={{ color: colorHex(f.color) }}>
-                  ◍
+              <span className="nav-label">
+                <span className="nav-icon" style={{ color: colorHex(f.color) }}>
+                  <Icon name="filter" />
                 </span>
                 {f.name}
               </span>
@@ -531,9 +553,9 @@ export default function App() {
                 {f.favorite ? '♥' : '♡'}
               </button>
               <button className="icon-btn" title="Edit" onClick={() => setFilterDialog({ filter: f })}>
-                ✎
+                <Icon name="edit" size={18} />
               </button>
-              <Menu label="•••" title="More filter actions">
+              <Menu label={<Icon name="more" size={18} />} title="More filter actions">
                 {(close) => filterMenu(f, close)}
               </Menu>
             </span>
@@ -560,12 +582,18 @@ export default function App() {
         <div className="task-menu">
           <button className="menu-item" onClick={run(() => updateProject(p.id, { archived: 0 }))}>
             <span>
-              <span className="mi-icon">⇪</span>Unarchive
+              <span className="mi-icon">
+                <Icon name="unarchive" size={18} />
+              </span>
+              Unarchive
             </span>
           </button>
           <button className="menu-item danger" onClick={run(() => setDeletingProject(p))}>
             <span>
-              <span className="mi-icon">🗑</span>Delete
+              <span className="mi-icon">
+                <Icon name="trash" size={18} />
+              </span>
+              Delete
             </span>
           </button>
         </div>
@@ -577,12 +605,18 @@ export default function App() {
           <>
             <button className="menu-item" onClick={run(() => setProjectDialog({ order: projectOrderNear(p, 'above') }))}>
               <span>
-                <span className="mi-icon">↥</span>Add project above
+                <span className="mi-icon">
+                  <Icon name="above" size={18} />
+                </span>
+                Add project above
               </span>
             </button>
             <button className="menu-item" onClick={run(() => setProjectDialog({ order: projectOrderNear(p, 'below') }))}>
               <span>
-                <span className="mi-icon">↧</span>Add project below
+                <span className="mi-icon">
+                  <Icon name="below" size={18} />
+                </span>
+                Add project below
               </span>
             </button>
             <hr />
@@ -590,24 +624,35 @@ export default function App() {
         )}
         <button className="menu-item" onClick={run(() => setProjectDialog({ project: p }))}>
           <span>
-            <span className="mi-icon">✎</span>Edit
+            <span className="mi-icon">
+              <Icon name="edit" size={18} />
+            </span>
+            Edit
           </span>
         </button>
         <button className="menu-item" onClick={run(() => updateProject(p.id, { favorite: p.favorite ? 0 : 1 }))}>
           <span>
-            <span className="mi-icon">{p.favorite ? '♥' : '♡'}</span>
+            <span className="mi-icon">
+              <Icon name={p.favorite ? 'heartFilled' : 'heart'} size={18} />
+            </span>
             {p.favorite ? 'Remove from favorites' : 'Add to favorites'}
           </span>
         </button>
         <hr />
         <button className="menu-item" onClick={run(() => setArchivingProject(p))}>
           <span>
-            <span className="mi-icon">▣</span>Archive
+            <span className="mi-icon">
+              <Icon name="archive" size={18} />
+            </span>
+            Archive
           </span>
         </button>
         <button className="menu-item danger" onClick={run(() => setDeletingProject(p))}>
           <span>
-            <span className="mi-icon">🗑</span>Delete
+            <span className="mi-icon">
+              <Icon name="trash" size={18} />
+            </span>
+            Delete
           </span>
         </button>
       </div>
@@ -625,7 +670,7 @@ export default function App() {
         setProjectCtx({ project: p, x: e.clientX, y: e.clientY })
       }}
     >
-      {nav({ kind: 'project', id: p.id }, p.name, projectCount(p), colorHex(p.color))}
+      {nav({ kind: 'project', id: p.id }, p.name, 'hash', projectCount(p), colorHex(p.color))}
       <button
         className="icon-btn row-menu"
         title="More project actions"
@@ -634,7 +679,7 @@ export default function App() {
           setProjectCtx({ project: p, x: r.left, y: r.bottom + 4 })
         }}
       >
-        •••
+        <Icon name="more" size={18} />
       </button>
     </div>
   )
@@ -661,16 +706,16 @@ export default function App() {
           {list.map((p) => (
             <li key={p.id} className="filter-row">
               <button className="nav" onClick={() => setView({ kind: 'project', id: p.id })}>
-                <span>
-                  <span className="hash" style={{ color: colorHex(p.color) }}>
-                    #
+                <span className="nav-label">
+                  <span className="nav-icon" style={{ color: colorHex(p.color) }}>
+                    <Icon name="hash" />
                   </span>
                   {p.name}
                 </span>
                 {!p.archived && <span className="count">{projectCount(p) || ''}</span>}
               </button>
               <span className="row-actions">
-                <Menu label="•••" title="More project actions">
+                <Menu label={<Icon name="more" size={18} />} title="More project actions">
                   {(close) => projectMenu(p, close, false)}
                 </Menu>
               </span>
@@ -686,14 +731,17 @@ export default function App() {
     <div className="app">
       <aside className="sidebar">
         <button className="add-task" onClick={() => setQuickAdd(true)}>
-          <span className="plus-circle">+</span> Add task
+          <span className="plus-circle">
+            <Icon name="plus" size={16} />
+          </span>
+          Add task
         </button>
-        {nav({ kind: 'search' }, 'Search')}
-        {nav({ kind: 'inbox' }, 'Inbox', counts.inbox)}
-        {nav({ kind: 'today' }, 'Today', counts.today)}
-        {nav({ kind: 'upcoming' }, 'Upcoming')}
-        {nav({ kind: 'filters' }, 'Filters & Labels')}
-        {nav({ kind: 'reporting' }, 'Reporting')}
+        {nav({ kind: 'search' }, 'Search', 'search')}
+        {nav({ kind: 'inbox' }, 'Inbox', 'inbox', counts.inbox)}
+        {nav({ kind: 'today' }, 'Today', 'today', counts.today)}
+        {nav({ kind: 'upcoming' }, 'Upcoming', 'upcoming')}
+        {nav({ kind: 'filters' }, 'Filters & Labels', 'filters')}
+        {nav({ kind: 'reporting' }, 'Reporting', 'reporting')}
         {(projects.some((p) => p.favorite) || filters.some((f) => f.favorite)) && (
           <>
             <div className="sidebar-heading">
@@ -702,21 +750,7 @@ export default function App() {
             {projects.filter((p) => p.favorite).map((p) => projectRow(p, `fav:${p.id}`))}
             {filters
               .filter((f) => f.favorite)
-              .map((f) => (
-                <button
-                  key={f.id}
-                  className={sameView({ kind: 'filter', id: f.id }, view) ? 'nav active' : 'nav'}
-                  onClick={() => setView({ kind: 'filter', id: f.id })}
-                >
-                  <span>
-                    <span className="hash" style={{ color: colorHex(f.color) }}>
-                      ◍
-                    </span>
-                    {f.name}
-                  </span>
-                  <span className="count">{filterCount(f) || ''}</span>
-                </button>
-              ))}
+              .map((f) => nav({ kind: 'filter', id: f.id }, f.name, 'filter', filterCount(f), colorHex(f.color)))}
           </>
         )}
         <div className="sidebar-heading">
@@ -729,14 +763,28 @@ export default function App() {
         </div>
         {projects.map((p) => projectRow(p))}
         <span className="spacer" />
-        <SyncStatus />
+        <div className="sidebar-foot">
+          <button className="icon-btn" title="Theme" aria-label="Theme" onClick={() => setThemeOpen(true)}>
+            <Icon name="theme" size={18} />
+          </button>
+          <SyncStatus />
+        </div>
       </aside>
 
       <main className="main">
         <header className="main-header">
-          <h1>{title}</h1>
+          <span className="spacer" />
           {hasDisplay && (
-            <Menu label={displayChanges ? `Display · ${displayChanges}` : 'Display'} className="header-btn" title="View options">
+            <Menu
+              label={
+                <>
+                  <Icon name="display" size={18} />
+                  {displayChanges ? `Display: ${displayChanges}` : 'Display'}
+                </>
+              }
+              className="header-btn"
+              title="View options"
+            >
               {() => (
                 <div className="display-menu">
                   <div className="menu-label">Sort</div>
@@ -792,16 +840,32 @@ export default function App() {
             </Menu>
           )}
           {filter && (
-            <Menu label="•••" className="header-btn" title="More filter actions">
+            <Menu label={<Icon name="more" />} className="header-btn" title="More filter actions">
               {(close) => filterMenu(filter, close, true)}
             </Menu>
           )}
           {project && (
-            <Menu label="•••" className="header-btn" title="More project actions">
+            <Menu label={<Icon name="more" />} className="header-btn" title="More project actions">
               {(close) => projectMenu(project, close, false)}
             </Menu>
           )}
         </header>
+        <div className="view-head">
+          <h1>
+            {titleIcon && (
+              <span className="title-icon" style={project ? { color: colorHex(project.color) } : undefined}>
+                <Icon name={titleIcon} size={view.kind === 'project' ? 20 : 22} />
+              </span>
+            )}
+            {title}
+          </h1>
+          {view.kind === 'today' && counts.today > 0 && (
+            <div className="view-sub">
+              <Icon name="checkCircle" size={16} />
+              {counts.today} {counts.today === 1 ? 'task' : 'tasks'}
+            </div>
+          )}
+        </div>
 
         {view.kind === 'search' && (
           <div className="search-bar">
@@ -910,6 +974,8 @@ export default function App() {
           {(close) => projectMenu(projectCtx.project, close)}
         </ContextMenu>
       )}
+
+      {themeOpen && <ThemeDialog onClose={() => setThemeOpen(false)} />}
 
       {archivingProject && (
         <ConfirmDialog

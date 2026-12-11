@@ -75,3 +75,24 @@ Observed in the Todoist web app on 2026-12-10. Read-only survey used to match St
 ## Reporting
 
 - "Reporting: My completed tasks ▾" with filters for workspace, project, person, event type (Completed tasks), date range, and Export.
+
+## Theme and visual details
+
+- Settings → Theme: "Sync theme" toggle, Appearance (Light / Dark / System), and 7 colour themes that tint the accent and sidebar.
+- Font: system UI stack, 13px base, task titles 14px/21px, due line 12px, view title 24px bold, sidebar headings 14px semibold.
+- Sidebar 280px. Nav rows are 34px with a 6px radius, a 24px outline icon and a count on the right. The selected row uses a tinted fill and accent text.
+- Task rows have a 1px divider. The 18px circle checkbox is grey for P4 and has a 2px coloured border with a light fill for P1 to P3. The due line has a calendar icon, and the project name is right-aligned with a # or inbox icon.
+- Due colours: overdue red, today green, tomorrow orange, this week purple, later grey.
+- Top bar: Display (with an icon and a change count) and ••• on the right. The title row below has a view icon, and Today shows an "N tasks" line.
+- Colour tokens:
+
+| Token | Light | Dark |
+|---|---|---|
+| Background | #fff | #1f1f1f |
+| Sidebar | #fcfaf8 | #262626 |
+| Raised | #fff / #fafafa | #282828 / #333 |
+| Text | #202020 / #666 / #999 | #fff / #ccc / #808080 |
+| Divider | #eee | #3d3d3d |
+| Nav hover | #f2efed | #322f2a |
+| Nav selected | #ffefe5, text #a81f00 | #472525, text #f07f75 |
+| Accent | #dc4c3e | #de4c4a |

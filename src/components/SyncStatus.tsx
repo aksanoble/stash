@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSync } from '../sync/useSync'
+import { Icon } from './Icon'
 
 function ago(ms: number): string {
   const s = Math.round((Date.now() - ms) / 1000)
@@ -44,7 +45,7 @@ export function SyncStatus() {
         {pending > 0 && state.status !== 'syncing' ? ` · ${pending} pending` : ''}
       </span>
       <button className="link" onClick={syncNow} disabled={state.status === 'syncing'} title="Sync now">
-        ↻
+        <Icon name="sync" size={16} />
       </button>
       <button className="link" onClick={signOut}>
         Sign out

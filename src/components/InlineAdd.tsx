@@ -18,12 +18,7 @@ export function InlineAdd({ defaultProjectId = null, defaultDue = null }: Props)
   }
   return (
     <div className="inline-editor">
-      <QuickAddForm
-        variant="inline"
-        defaultProjectId={defaultProjectId}
-        defaultDue={defaultDue}
-        onCancel={() => setOpen(false)}
-      />
+      <QuickAddForm variant="inline" defaultProjectId={defaultProjectId} defaultDue={defaultDue} onCancel={() => setOpen(false)} />
     </div>
   )
 }
