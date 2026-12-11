@@ -84,9 +84,9 @@ async fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, St
         };
 
         let message = if result.is_ok() {
-            "Signed in. You can close this tab and return to Drive Todo."
+            "Signed in. You can close this tab and return to Stash."
         } else {
-            "Sign-in failed. Return to Drive Todo and try again."
+            "Sign-in failed. Return to Stash and try again."
         };
         let html = format!(
             "<!doctype html><html><body style=\"font-family:-apple-system,sans-serif;padding:48px\"><h2>{message}</h2></body></html>"
