@@ -1,142 +1,542 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { CompletionRow } from './components/CompletionRow'
+import { ConfirmDialog } from './components/ConfirmDialog'
+import { FilterDialog } from './components/FilterDialog'
+import { InlineAdd } from './components/InlineAdd'
+import { Menu } from './components/Menu'
+import { ProjectDialog } from './components/ProjectDialog'
 import { QuickAddForm } from './components/QuickAddForm'
 import { SyncStatus } from './components/SyncStatus'
-import { TaskEditor } from './components/TaskEditor'
 import { TaskItem } from './components/TaskItem'
-import { db, type Task } from './db'
-import { formatDayHeading, todayStr } from './lib/dates'
-import { addProject, deleteProject, updateProject } from './store'
+import { TaskView } from './components/TaskView'
+import { db, type Completion, type Filter, type Project, type Task } from './db'
+import { colorHex } from './lib/colors'
+import { applyFilter, type FilterContext } from './lib/filter'
+import { addDays, formatDate, formatDayHeading, toDateStr, todayStr, type DateStr } from './lib/dates'
+import {
+  addFilter,
+  addProject,
+  completeTask,
+  deleteFilter,
+  deleteProject,
+  deleteTask,
+  duplicateTask,
+  uncompleteTask,
+  undoComplete,
+  updateFilter,
+  updateProject,
+} from './store'
 
-type View = { kind: 'inbox' } | { kind: 'today' } | { kind: 'upcoming' } | { kind: 'project'; id: string }
+type View =
+  | { kind: 'inbox' }
+  | { kind: 'today' }
+  | { kind: 'upcoming' }
+  | { kind: 'reporting' }
+  | { kind: 'search' }
+  | { kind: 'projects' }
+  | { kind: 'project'; id: string }
+  | { kind: 'filters' }
+  | { kind: 'filter'; id: string }
 
-interface Section {
+interface Group {
+  key: string
   title: string | null
+  overdue?: boolean
+  error?: string
   tasks: Task[]
+  completedTasks?: Task[]
+  completions?: Completion[]
+  add?: { projectId: string | null; due: DateStr | null }
+}
+
+interface Toast {
+  text: string
+  undo: () => Promise<unknown>
 }
 
 const byDue = (a: Task, b: Task) =>
   (a.due ?? '9999').localeCompare(b.due ?? '9999') ||
   (a.dueTime ?? '99').localeCompare(b.dueTime ?? '99') ||
   a.priority - b.priority ||
-  a.createdAt - b.createdAt
+  orderOf(a) - orderOf(b)
 
-function buildSections(view: View, tasks: Task[]): Section[] {
-  const today = todayStr()
-  const sorted = [...tasks].sort(byDue)
-  const overdue = sorted.filter((t) => t.due !== null && t.due < today)
-  switch (view.kind) {
-    case 'inbox':
-      return [{ title: null, tasks: sorted.filter((t) => t.projectId === null) }]
-    case 'project':
-      return [{ title: null, tasks: sorted.filter((t) => t.projectId === view.id) }]
-    case 'today':
-      return [
-        { title: 'Overdue', tasks: overdue },
-        { title: formatDayHeading(today), tasks: sorted.filter((t) => t.due === today) },
-      ]
-    case 'upcoming': {
-      const groups = new Map<string, Task[]>()
-      for (const t of sorted) {
-        if (t.due === null || t.due < today) continue
-        groups.set(t.due, [...(groups.get(t.due) ?? []), t])
-      }
-      return [
-        { title: 'Overdue', tasks: overdue },
-        ...[...groups].map(([due, ts]) => ({ title: formatDayHeading(due), tasks: ts })),
-      ]
-    }
+const orderOf = (t: Task) => t.order ?? t.createdAt
+const byOrder = (a: Task, b: Task) => orderOf(a) - orderOf(b)
+
+function orderNear(list: Task[], anchor: Task, where: 'above' | 'below') {
+  const i = list.findIndex((t) => t.id === anchor.id)
+  const other = list[where === 'above' ? i - 1 : i + 1]
+  return other ? (orderOf(anchor) + orderOf(other)) / 2 : orderOf(anchor) + (where === 'above' ? -1 : 1)
+}
+
+const byCompletedAt = (a: Task, b: Task) => (b.completedAt ?? 0) - (a.completedAt ?? 0)
+const dayOf = (ms: number) => toDateStr(new Date(ms))
+const viewKey = (v: View) => (v.kind === 'project' || v.kind === 'filter' ? `${v.kind}:${v.id}` : v.kind)
+const sameView = (a: View, b: View) => viewKey(a) === viewKey(b)
+
+function readDisplay(key: string): boolean {
+  try {
+    return localStorage.getItem(`display:${key}`) === 'completed'
+  } catch {
+    return false
+  }
+}
+
+function writeDisplay(key: string, completed: boolean) {
+  try {
+    if (completed) localStorage.setItem(`display:${key}`, 'completed')
+    else localStorage.removeItem(`display:${key}`)
+  } catch {
+    // preference is optional
   }
 }
 
 export default function App() {
   const [view, setView] = useState<View>({ kind: 'today' })
   const [quickAdd, setQuickAdd] = useState(false)
-  const [editing, setEditing] = useState<Task | null>(null)
-  const [newProject, setNewProject] = useState<string | null>(null)
-  const [renaming, setRenaming] = useState<string | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null)
+  const [projectDialog, setProjectDialog] = useState<{ project?: Project } | null>(null)
+  const [deletingProject, setDeletingProject] = useState<Project | null>(null)
+  const [deletingTask, setDeletingTask] = useState<Task | null>(null)
+  const [filterDialog, setFilterDialog] = useState<{ filter?: Filter; order?: number } | null>(null)
+  const [deletingFilter, setDeletingFilter] = useState<Filter | null>(null)
+  const [insert, setInsert] = useState<{ anchorId: string; where: 'above' | 'below' } | null>(null)
+  const [displayPrefs, setDisplayPrefs] = useState<Record<string, boolean>>({})
+  const [query, setQuery] = useState('')
+  const [searchCompleted, setSearchCompleted] = useState(false)
+  const [reportProject, setReportProject] = useState('all')
+  const [toast, setToast] = useState<Toast | null>(null)
+  const toastRef = useRef<Toast | null>(null)
+  const toastTimer = useRef<number>(undefined)
 
-  const tasks = useLiveQuery(() => db.tasks.where('deleted').equals(0).filter((t) => !t.completed).toArray(), []) ?? []
-  const projects = useLiveQuery(() => db.projects.where('deleted').equals(0).sortBy('order'), []) ?? []
+  const tasks = useLiveQuery(() => db.tasks.where('deleted').equals(0).toArray(), []) ?? []
+  const allProjects = useLiveQuery(() => db.projects.where('deleted').equals(0).sortBy('order'), []) ?? []
+  const completions = useLiveQuery(() => db.completions.where('deleted').equals(0).toArray(), []) ?? []
+  const filters = useLiveQuery(() => db.filters.where('deleted').equals(0).sortBy('order'), []) ?? []
+
+  const projects = allProjects.filter((p) => !p.archived)
+  const archived = allProjects.filter((p) => p.archived)
+  const archivedIds = new Set(archived.map((p) => p.id))
+  const visible = tasks.filter((t) => t.title !== undefined && !(t.projectId && archivedIds.has(t.projectId)))
+  const active = visible.filter((t) => !t.completed).sort(byDue)
+  const completedTasks = visible.filter((t) => t.completed).sort(byCompletedAt)
+  const projectMeta = new Map(allProjects.map((p) => [p.id, { name: p.name, color: colorHex(p.color) }]))
+  const inboxMeta = { name: 'Inbox', color: colorHex(undefined) }
+  const filterCtx: FilterContext = {
+    now: new Date(),
+    projectName: (id) => (id ? (projectMeta.get(id)?.name ?? '') : 'Inbox'),
+  }
+  const runFilter = (f: Filter) => applyFilter(f.query, active, filterCtx)
+  const filterCount = (f: Filter) => {
+    const r = runFilter(f)
+    return r.lists ? new Set(r.lists.flatMap((l) => l.tasks.map((t) => t.id))).size : 0
+  }
+
+  const showToast = (t: Toast | null) => {
+    window.clearTimeout(toastTimer.current)
+    toastRef.current = t
+    setToast(t)
+    if (t) {
+      toastTimer.current = window.setTimeout(() => {
+        toastRef.current = null
+        setToast(null)
+      }, 5000)
+    }
+  }
+
+  const undo = async () => {
+    const t = toastRef.current
+    if (!t) return
+    showToast(null)
+    await t.undo()
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
-      if (el.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return
+      const typing = !!el.closest('input, textarea, select')
+      if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !typing && toastRef.current) {
+        e.preventDefault()
+        undo()
+        return
+      }
+      if (typing || e.metaKey || e.ctrlKey || e.altKey || openTaskId) return
       if (e.key === 'q') {
         e.preventDefault()
         setQuickAdd(true)
+      } else if (e.key === '/') {
+        e.preventDefault()
+        setView({ kind: 'search' })
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  })
 
-  useEffect(() => setConfirmDelete(false), [view])
+  const toggle = async (task: Task) => {
+    if (task.completed) return uncompleteTask(task.id)
+    const done = await completeTask(task)
+    showToast({
+      text: done.next ? `Task completed · next ${formatDate(done.next)}` : 'Task completed',
+      undo: () => undoComplete(task, done),
+    })
+  }
 
+  const showCompleted = displayPrefs[viewKey(view)] ?? readDisplay(viewKey(view))
   const today = todayStr()
-  const project = view.kind === 'project' ? projects.find((p) => p.id === view.id) : undefined
-  const projectNames = new Map(projects.map((p) => [p.id, p.name]))
-  const sections = buildSections(view, tasks).filter((s) => s.tasks.length || s.title === null)
-  const title = { inbox: 'Inbox', today: 'Today', upcoming: 'Upcoming', project: project?.name ?? '' }[view.kind]
-  const showProject = view.kind !== 'project' && view.kind !== 'inbox'
+  const project = view.kind === 'project' ? allProjects.find((p) => p.id === view.id) : undefined
+  const filter = view.kind === 'filter' ? filters.find((f) => f.id === view.id) : undefined
+  const todaysCompletions = completions.filter((c) => dayOf(c.completedAt) === today).sort((a, b) => b.completedAt - a.completedAt)
+
+  function buildGroups(): Group[] {
+    const overdue: Group = { key: 'overdue', title: 'Overdue', overdue: true, tasks: active.filter((t) => t.due !== null && t.due < today) }
+    switch (view.kind) {
+      case 'inbox':
+      case 'project': {
+        const projectId = view.kind === 'project' ? view.id : null
+        return [
+          {
+            key: 'list',
+            title: null,
+            tasks: active.filter((t) => t.projectId === projectId).sort(byOrder),
+            completedTasks: showCompleted ? completedTasks.filter((t) => t.projectId === projectId) : undefined,
+            add: { projectId, due: null },
+          },
+        ]
+      }
+      case 'today':
+        return [
+          overdue,
+          {
+            key: today,
+            title: formatDayHeading(today),
+            tasks: active.filter((t) => t.due === today),
+            completions: showCompleted ? todaysCompletions : undefined,
+            add: { projectId: null, due: today },
+          },
+        ]
+      case 'upcoming': {
+        const days = new Set(Array.from({ length: 7 }, (_, i) => addDays(today, i)))
+        for (const t of active) if (t.due && t.due >= today) days.add(t.due)
+        return [
+          overdue,
+          ...[...days].sort().map((day) => ({
+            key: day,
+            title: formatDayHeading(day),
+            tasks: active.filter((t) => t.due === day),
+            completions: showCompleted && day === today ? todaysCompletions : undefined,
+            add: { projectId: null, due: day },
+          })),
+        ]
+      }
+      case 'filter': {
+        if (!filter) return []
+        const r = runFilter(filter)
+        if (!r.lists) return [{ key: 'error', title: null, error: r.error, tasks: [] }]
+        return r.lists.map((l, i) => ({ key: `list${i}`, title: r.lists.length > 1 ? l.label : null, tasks: [...l.tasks].sort(byDue) }))
+      }
+      case 'search': {
+        const q = query.trim().toLowerCase()
+        if (!q) return []
+        const match = (t: Task) => t.title.toLowerCase().includes(q) || (t.description ?? '').toLowerCase().includes(q)
+        return [
+          { key: 'results', title: null, tasks: active.filter(match) },
+          ...(searchCompleted ? [{ key: 'completed', title: 'Completed', tasks: [], completedTasks: completedTasks.filter(match) }] : []),
+        ]
+      }
+      default:
+        return []
+    }
+  }
+
+  const groups = buildGroups()
+  const flat = groups.flatMap((g) => [...g.tasks, ...(g.completedTasks ?? [])])
+  const openIndex = openTaskId ? flat.findIndex((t) => t.id === openTaskId) : -1
+  const showProjectLabel = view.kind !== 'project' && view.kind !== 'inbox'
+  const hasDisplay = ['inbox', 'project', 'today', 'upcoming'].includes(view.kind)
   const counts = {
-    inbox: tasks.filter((t) => t.projectId === null).length,
-    today: tasks.filter((t) => t.due !== null && t.due <= today).length,
+    inbox: active.filter((t) => t.projectId === null).length,
+    today: active.filter((t) => t.due !== null && t.due <= today).length,
+  }
+  const title = {
+    inbox: 'Inbox',
+    today: 'Today',
+    upcoming: 'Upcoming',
+    reporting: 'Completed tasks',
+    search: 'Search',
+    projects: 'My Projects',
+    project: project?.name ?? '',
+    filters: 'Filters & Labels',
+    filter: filter?.name ?? '',
+  }[view.kind]
+
+  const nav = (v: View, label: string, count?: number, color?: string) => (
+    <button key={viewKey(v)} className={sameView(v, view) ? 'nav active' : 'nav'} onClick={() => setView(v)}>
+      <span>
+        {color && <span className="hash" style={{ color }}>#</span>}
+        {label}
+      </span>
+      {count ? <span className="count">{count}</span> : null}
+    </button>
+  )
+
+  const renderTask = (t: Task, g: Group) => {
+    const item = (
+      <TaskItem
+        key={t.id}
+        task={t}
+        project={showProjectLabel ? (t.projectId ? projectMeta.get(t.projectId) : inboxMeta) : undefined}
+        projects={projects}
+        onOpen={(task) => setOpenTaskId(task.id)}
+        onToggle={toggle}
+        onInsert={(task, where) => setInsert({ anchorId: task.id, where })}
+        onDuplicate={(task) => duplicateTask(task, orderNear(g.tasks, task, 'below'))}
+        onDelete={setDeletingTask}
+      />
+    )
+    if (insert?.anchorId !== t.id) return item
+    const editor = (
+      <li key={`insert:${t.id}`} className="inline-editor">
+        <QuickAddForm
+          variant="inline"
+          defaultProjectId={g.add ? g.add.projectId : t.projectId}
+          defaultDue={g.add ? g.add.due : t.due}
+          order={orderNear(g.tasks, t, insert.where)}
+          onDone={() => setInsert(null)}
+          onCancel={() => setInsert(null)}
+        />
+      </li>
+    )
+    return insert.where === 'above' ? [editor, item] : [item, editor]
   }
 
-  const submitProject = async (e: FormEvent) => {
-    e.preventDefault()
-    const name = newProject?.trim()
-    setNewProject(null)
-    if (name) setView({ kind: 'project', id: await addProject(name) })
-  }
-
-  const nav = (v: View, label: string, count?: number) => {
-    const active = v.kind === view.kind && (v.kind !== 'project' || (view.kind === 'project' && v.id === view.id))
+  const renderReporting = () => {
+    const list = completions
+      .filter((c) => reportProject === 'all' || (c.projectId ?? 'inbox') === reportProject)
+      .sort((a, b) => b.completedAt - a.completedAt)
+    const days = new Map<string, Completion[]>()
+    for (const c of list) days.set(dayOf(c.completedAt), [...(days.get(dayOf(c.completedAt)) ?? []), c])
     return (
-      <button key={v.kind === 'project' ? v.id : v.kind} className={active ? 'nav active' : 'nav'} onClick={() => setView(v)}>
-        <span>{label}</span>
-        {count ? <span className="count">{count}</span> : null}
-      </button>
+      <>
+        <div className="filters">
+          <select className="field-select" value={reportProject} onChange={(e) => setReportProject(e.target.value)}>
+            <option value="all">All projects</option>
+            <option value="inbox">Inbox</option>
+            {allProjects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        {[...days].map(([day, cs]) => (
+          <section key={day}>
+            <h2>{formatDayHeading(day)}</h2>
+            <ul className="tasks">
+              {cs.map((c) => (
+                <CompletionRow
+                  key={c.id}
+                  completion={c}
+                  showTime
+                  projectName={c.projectId ? projectMeta.get(c.projectId)?.name : 'Inbox'}
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
+        {!list.length && <p className="empty">No completed tasks yet.</p>}
+      </>
     )
   }
+
+  const filterOrderNear = (f: Filter, where: 'above' | 'below') => {
+    const i = filters.findIndex((x) => x.id === f.id)
+    const other = filters[where === 'above' ? i - 1 : i + 1]
+    return other ? (f.order + other.order) / 2 : f.order + (where === 'above' ? -1 : 1)
+  }
+
+  const filterMenu = (f: Filter, close: () => void, header = false) => {
+    const run = (fn: () => unknown) => () => {
+      close()
+      fn()
+    }
+    return (
+      <div className="task-menu">
+        {!header && (
+          <>
+            <button className="menu-item" onClick={run(() => setFilterDialog({ order: filterOrderNear(f, 'above') }))}>
+              <span>
+                <span className="mi-icon">↥</span>Add filter above
+              </span>
+            </button>
+            <button className="menu-item" onClick={run(() => setFilterDialog({ order: filterOrderNear(f, 'below') }))}>
+              <span>
+                <span className="mi-icon">↧</span>Add filter below
+              </span>
+            </button>
+            <hr />
+          </>
+        )}
+        <button className="menu-item" onClick={run(() => setFilterDialog({ filter: f }))}>
+          <span>
+            <span className="mi-icon">✎</span>Edit
+          </span>
+        </button>
+        <button className="menu-item" onClick={run(() => updateFilter(f.id, { favorite: f.favorite ? 0 : 1 }))}>
+          <span>
+            <span className="mi-icon">{f.favorite ? '♥' : '♡'}</span>
+            {f.favorite ? 'Remove from favorites' : 'Add to favorites'}
+          </span>
+        </button>
+        <button
+          className="menu-item"
+          onClick={run(async () => {
+            const { name, query, description, color, favorite } = f
+            const id = await addFilter({ name: `Copy of ${name}`, query, description, color, favorite, order: filterOrderNear(f, 'below') })
+            if (header) setView({ kind: 'filter', id })
+          })}
+        >
+          <span>
+            <span className="mi-icon">⧉</span>Duplicate
+          </span>
+        </button>
+        <hr />
+        <button className="menu-item danger" onClick={run(() => setDeletingFilter(f))}>
+          <span>
+            <span className="mi-icon">🗑</span>Delete
+          </span>
+        </button>
+      </div>
+    )
+  }
+
+  const renderFilters = () => (
+    <section>
+      <div className="list-heading">
+        <h2>My Filters</h2>
+        <button className="icon-btn" title="Add filter" aria-label="Add filter" onClick={() => setFilterDialog({})}>
+          +
+        </button>
+      </div>
+      <ul className="project-list">
+        {filters.map((f) => (
+          <li key={f.id} className="filter-row">
+            <button className="nav" onClick={() => setView({ kind: 'filter', id: f.id })}>
+              <span>
+                <span className="hash" style={{ color: colorHex(f.color) }}>◍</span>
+                {f.name}
+              </span>
+              <span className="count">{filterCount(f) || ''}</span>
+            </button>
+            <span className="row-actions">
+              <button
+                className="icon-btn"
+                title={f.favorite ? 'Remove from favorites' : 'Add to favorites'}
+                onClick={() => updateFilter(f.id, { favorite: f.favorite ? 0 : 1 })}
+              >
+                {f.favorite ? '♥' : '♡'}
+              </button>
+              <button className="icon-btn" title="Edit" onClick={() => setFilterDialog({ filter: f })}>
+                ✎
+              </button>
+              <Menu label="•••" title="More filter actions">
+                {(close) => filterMenu(f, close)}
+              </Menu>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {!filters.length && <p className="empty">No filters yet. Add one with a query like “today & p1”.</p>}
+    </section>
+  )
+
+  const renderProjects = () => (
+    <>
+      <ul className="project-list">
+        {projects.map((p) => (
+          <li key={p.id}>
+            <button className="nav" onClick={() => setView({ kind: 'project', id: p.id })}>
+              <span>
+                <span className="hash" style={{ color: colorHex(p.color) }}>#</span>
+                {p.name}
+              </span>
+              <span className="count">{active.filter((t) => t.projectId === p.id).length || ''}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!projects.length && <p className="empty">No projects yet.</p>}
+      {archived.length > 0 && (
+        <section>
+          <h2>Archived</h2>
+          <ul className="project-list">
+            {archived.map((p) => (
+              <li key={p.id} className="archived-row">
+                <span>
+                  <span className="hash" style={{ color: colorHex(p.color) }}>#</span>
+                  {p.name}
+                </span>
+                <span className="spacer" />
+                <button onClick={() => updateProject(p.id, { archived: 0 })}>Unarchive</button>
+                <button className="danger" onClick={() => setDeletingProject(p)}>
+                  Delete
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  )
 
   return (
     <div className="app">
       <aside className="sidebar">
         <button className="add-task" onClick={() => setQuickAdd(true)}>
-          + Add task <kbd>Q</kbd>
+          <span className="plus-circle">+</span> Add task
         </button>
+        {nav({ kind: 'search' }, 'Search')}
         {nav({ kind: 'inbox' }, 'Inbox', counts.inbox)}
         {nav({ kind: 'today' }, 'Today', counts.today)}
         {nav({ kind: 'upcoming' }, 'Upcoming')}
+        {nav({ kind: 'filters' }, 'Filters & Labels')}
+        {nav({ kind: 'reporting' }, 'Reporting')}
+        {(projects.some((p) => p.favorite) || filters.some((f) => f.favorite)) && (
+          <>
+            <div className="sidebar-heading">
+              <span className="heading-link">Favorites</span>
+            </div>
+            {projects
+              .filter((p) => p.favorite)
+              .map((p) => nav({ kind: 'project', id: p.id }, p.name, active.filter((t) => t.projectId === p.id).length, colorHex(p.color)))}
+            {filters
+              .filter((f) => f.favorite)
+              .map((f) => (
+                <button
+                  key={f.id}
+                  className={sameView({ kind: 'filter', id: f.id }, view) ? 'nav active' : 'nav'}
+                  onClick={() => setView({ kind: 'filter', id: f.id })}
+                >
+                  <span>
+                    <span className="hash" style={{ color: colorHex(f.color) }}>◍</span>
+                    {f.name}
+                  </span>
+                  <span className="count">{filterCount(f) || ''}</span>
+                </button>
+              ))}
+          </>
+        )}
         <div className="sidebar-heading">
-          <span>Projects</span>
-          <button className="icon" aria-label="Add project" onClick={() => setNewProject('')}>
+          <button className="heading-link" onClick={() => setView({ kind: 'projects' })}>
+            My Projects
+          </button>
+          <button className="icon reveal" aria-label="Add project" title="Add project" onClick={() => setProjectDialog({})}>
             +
           </button>
         </div>
         {projects.map((p) =>
-          nav(
-            { kind: 'project', id: p.id },
-            `# ${p.name}`,
-            tasks.filter((t) => t.projectId === p.id).length,
-          ),
-        )}
-        {newProject !== null && (
-          <form onSubmit={submitProject}>
-            <input
-              className="sidebar-input"
-              autoFocus
-              value={newProject}
-              placeholder="Project name"
-              onChange={(e) => setNewProject(e.target.value)}
-              onBlur={submitProject}
-              onKeyDown={(e) => e.key === 'Escape' && setNewProject(null)}
-            />
-          </form>
+          nav({ kind: 'project', id: p.id }, p.name, active.filter((t) => t.projectId === p.id).length, colorHex(p.color)),
         )}
         <span className="spacer" />
         <SyncStatus />
@@ -144,52 +544,127 @@ export default function App() {
 
       <main className="main">
         <header className="main-header">
-          {renaming !== null && project ? (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault()
-                if (renaming.trim()) await updateProject(project.id, { name: renaming.trim() })
-                setRenaming(null)
-              }}
-            >
-              <input className="title-input" autoFocus value={renaming} onChange={(e) => setRenaming(e.target.value)} />
-            </form>
-          ) : (
-            <h1>{title}</h1>
+          <h1>{title}</h1>
+          {hasDisplay && (
+            <Menu label="Display" className="header-btn" title="View options">
+              {() => (
+                <label className="menu-toggle">
+                  <span>Completed tasks</span>
+                  <input
+                    type="checkbox"
+                    checked={showCompleted}
+                    onChange={(e) => {
+                      setDisplayPrefs((d) => ({ ...d, [viewKey(view)]: e.target.checked }))
+                      writeDisplay(viewKey(view), e.target.checked)
+                    }}
+                  />
+                </label>
+              )}
+            </Menu>
           )}
-          {project && renaming === null && (
-            <div className="header-actions">
-              <button onClick={() => setRenaming(project.name)}>Rename</button>
-              <button
-                className="danger"
-                onClick={async () => {
-                  if (!confirmDelete) return setConfirmDelete(true)
-                  await deleteProject(project.id)
-                  setView({ kind: 'inbox' })
-                }}
-              >
-                {confirmDelete ? 'Delete project and its tasks?' : 'Delete'}
-              </button>
-            </div>
+          {filter && (
+            <Menu label="•••" className="header-btn" title="More filter actions">
+              {(close) => filterMenu(filter, close, true)}
+            </Menu>
+          )}
+          {project && (
+            <Menu label="•••" className="header-btn" title="More project actions">
+              {(close) => (
+                <>
+                  <button
+                    className="menu-item"
+                    onClick={() => {
+                      close()
+                      setProjectDialog({ project })
+                    }}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    className="menu-item"
+                    onClick={() => {
+                      close()
+                      updateProject(project.id, { favorite: project.favorite ? 0 : 1 })
+                    }}
+                  >
+                    {project.favorite ? 'Remove from favorites' : 'Add to favorites'}
+                  </button>
+                  <button
+                    className="menu-item"
+                    onClick={async () => {
+                      close()
+                      await updateProject(project.id, { archived: 1 })
+                      setView({ kind: 'inbox' })
+                    }}
+                  >
+                    Archive
+                  </button>
+                  <button
+                    className="menu-item danger"
+                    onClick={() => {
+                      close()
+                      setDeletingProject(project)
+                    }}
+                  >
+                    Delete
+                  </button>
+                </>
+              )}
+            </Menu>
           )}
         </header>
 
-        {sections.map((s, i) => (
-          <section key={s.title ?? i}>
-            {s.title && <h2 className={s.title === 'Overdue' ? 'overdue' : undefined}>{s.title}</h2>}
-            <ul className="tasks">
-              {s.tasks.map((t) => (
-                <TaskItem
-                  key={t.id}
-                  task={t}
-                  projectName={showProject ? (t.projectId ? projectNames.get(t.projectId) : 'Inbox') : undefined}
-                  onOpen={setEditing}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
-        {sections.every((s) => !s.tasks.length) && <p className="empty">Nothing here. Press Q to add a task.</p>}
+        {view.kind === 'search' && (
+          <div className="search-bar">
+            <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks" />
+            <label className="check-label">
+              <input type="checkbox" checked={searchCompleted} onChange={(e) => setSearchCompleted(e.target.checked)} />
+              Search completed tasks
+            </label>
+          </div>
+        )}
+
+        {view.kind === 'reporting' && renderReporting()}
+        {view.kind === 'projects' && renderProjects()}
+        {view.kind === 'filters' && renderFilters()}
+        {filter?.description && (
+          <p className="view-desc" onClick={() => setFilterDialog({ filter })}>
+            {filter.description}
+          </p>
+        )}
+
+        {groups.map((g) =>
+          g.overdue && !g.tasks.length ? null : (
+            <section key={g.key}>
+              {g.title && <h2 className={g.overdue ? 'overdue' : undefined}>{g.title}</h2>}
+              {g.error && (
+                <p className="empty">
+                  {g.error}.{' '}
+                  <button className="link" onClick={() => filter && setFilterDialog({ filter })}>
+                    Edit filter
+                  </button>
+                </p>
+              )}
+              {view.kind === 'filter' && !g.error && !g.tasks.length && <p className="empty">No tasks match this filter.</p>}
+              <ul className="tasks">
+                {g.tasks.map((t) => renderTask(t, g))}
+                {g.completedTasks?.map((t) => renderTask(t, g))}
+                {g.completions?.map((c) => (
+                  <CompletionRow
+                    key={c.id}
+                    completion={c}
+                    projectName={c.projectId ? projectMeta.get(c.projectId)?.name : 'Inbox'}
+                    onUncomplete={
+                      !c.recurring && tasks.find((t) => t.id === c.taskId)?.completed ? () => uncompleteTask(c.taskId) : undefined
+                    }
+                  />
+                ))}
+              </ul>
+              {g.add && <InlineAdd key={`${viewKey(view)}:${g.key}`} defaultProjectId={g.add.projectId} defaultDue={g.add.due} />}
+            </section>
+          ),
+        )}
+        {view.kind === 'search' && query.trim() && !flat.length && <p className="empty">No matching tasks.</p>}
       </main>
 
       {quickAdd && (
@@ -203,7 +678,101 @@ export default function App() {
           </div>
         </div>
       )}
-      {editing && <TaskEditor task={editing} projects={projects} onClose={() => setEditing(null)} />}
+
+      {openTaskId && (
+        <TaskView
+          taskId={openTaskId}
+          projects={projects}
+          onClose={() => setOpenTaskId(null)}
+          onPrev={openIndex > 0 ? () => setOpenTaskId(flat[openIndex - 1].id) : undefined}
+          onNext={openIndex >= 0 && openIndex < flat.length - 1 ? () => setOpenTaskId(flat[openIndex + 1].id) : undefined}
+          onToggle={toggle}
+        />
+      )}
+
+      {projectDialog && (
+        <ProjectDialog
+          project={projectDialog.project}
+          onCancel={() => setProjectDialog(null)}
+          onSave={async (name, color) => {
+            const existing = projectDialog.project
+            setProjectDialog(null)
+            if (existing) await updateProject(existing.id, { name, color })
+            else setView({ kind: 'project', id: await addProject(name, color) })
+          }}
+        />
+      )}
+
+      {deletingProject && (
+        <ConfirmDialog
+          title="Delete project?"
+          confirmLabel="Delete"
+          onCancel={() => setDeletingProject(null)}
+          onConfirm={async () => {
+            const p = deletingProject
+            setDeletingProject(null)
+            await deleteProject(p.id)
+            if (view.kind === 'project' && view.id === p.id) setView({ kind: 'inbox' })
+          }}
+        >
+          <strong>{deletingProject.name}</strong> and all its tasks will be permanently deleted.
+        </ConfirmDialog>
+      )}
+
+      {filterDialog && (
+        <FilterDialog
+          filter={filterDialog.filter}
+          tasks={active}
+          ctx={filterCtx}
+          onCancel={() => setFilterDialog(null)}
+          onSave={async (fields) => {
+            const { filter: existing, order } = filterDialog
+            setFilterDialog(null)
+            if (existing) await updateFilter(existing.id, fields)
+            else setView({ kind: 'filter', id: await addFilter({ ...fields, order }) })
+          }}
+        />
+      )}
+
+      {deletingFilter && (
+        <ConfirmDialog
+          title="Delete filter?"
+          confirmLabel="Delete"
+          onCancel={() => setDeletingFilter(null)}
+          onConfirm={async () => {
+            const f = deletingFilter
+            setDeletingFilter(null)
+            await deleteFilter(f.id)
+            if (view.kind === 'filter' && view.id === f.id) setView({ kind: 'filters' })
+          }}
+        >
+          The <strong>{deletingFilter.name}</strong> filter will be permanently deleted. Your tasks are not affected.
+        </ConfirmDialog>
+      )}
+
+      {deletingTask && (
+        <ConfirmDialog
+          title="Delete task?"
+          confirmLabel="Delete"
+          onCancel={() => setDeletingTask(null)}
+          onConfirm={async () => {
+            const t = deletingTask
+            setDeletingTask(null)
+            await deleteTask(t.id)
+          }}
+        >
+          <strong>{deletingTask.title}</strong> will be permanently deleted.
+        </ConfirmDialog>
+      )}
+
+      {toast && (
+        <div className="toast">
+          <span>{toast.text}</span>
+          <button className="link" onClick={undo}>
+            Undo
+          </button>
+        </div>
+      )}
     </div>
   )
 }

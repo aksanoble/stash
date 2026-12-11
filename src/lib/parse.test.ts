@@ -105,3 +105,20 @@ describe('tokens', () => {
     expect(q('Read #books').projectName).toBe('books')
   })
 })
+
+describe('picker recurrences re-parse to the same rule', () => {
+  it.each([
+    ['every day', 'daily', 1],
+    ['every wednesday', 'weekly', 1],
+    ['every weekday', 'weekly', 1],
+    ['every 9th', 'monthly', 1],
+    ['every dec 9', 'yearly', 1],
+    ['every! 2 weeks', 'weekly', 2],
+    ['every 3 months until 31 Dec 2027', 'monthly', 3],
+  ])('%s', (text, freq, interval) => {
+    const r = q(`Task ${text}`)
+    expect(r.title).toBe('Task')
+    expect(r.recurrence?.freq).toBe(freq)
+    expect(r.recurrence?.interval).toBe(interval)
+  })
+})

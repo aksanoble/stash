@@ -1,15 +1,31 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { db } from '../db'
-import { formatDue } from '../lib/dates'
+import { formatDue, type DateStr } from '../lib/dates'
 import { parseQuickAdd, type QuickAddResult } from '../lib/parse'
 import { addTask } from '../store'
+import { DatePanel, type DueValue } from './DatePanel'
+import { Menu } from './Menu'
+import { ProjectPicker } from './ProjectPicker'
 
 interface Props {
   defaultProjectId?: string | null
+  defaultDue?: DateStr | null
+  order?: number
+  variant?: 'popup' | 'inline'
   focusSignal?: number
   onDone?: () => void
   onCancel: () => void
+}
+
+function strip(text: string, tokens: QuickAddResult['tokens'], kind: QuickAddResult['tokens'][number]['kind']) {
+  let out = text
+  for (const t of tokens) {
+    if (t.kind !== kind) continue
+    const at = out.toLowerCase().indexOf(t.text.toLowerCase())
+    if (at >= 0) out = out.slice(0, at) + out.slice(at + t.text.length)
+  }
+  return out.replace(/\s+/g, ' ').trimStart()
 }
 
 function highlight(text: string, tokens: QuickAddResult['tokens']): ReactNode[] {
@@ -40,39 +56,57 @@ function highlight(text: string, tokens: QuickAddResult['tokens']): ReactNode[] 
   return out
 }
 
-export function QuickAddForm({ defaultProjectId = null, focusSignal = 0, onDone, onCancel }: Props) {
+export function QuickAddForm({
+  defaultProjectId = null,
+  defaultDue = null,
+  order,
+  variant = 'popup',
+  focusSignal = 0,
+  onDone,
+  onCancel,
+}: Props) {
   const [text, setText] = useState('')
   const [datesOff, setDatesOff] = useState(false)
+  const [pickedProject, setPickedProject] = useState<string | null | undefined>(undefined)
+  const [pickedDue, setPickedDue] = useState<DueValue | undefined>(undefined)
   const inputRef = useRef<HTMLInputElement>(null)
   const mirrorRef = useRef<HTMLDivElement>(null)
   const projects = useLiveQuery(() => db.projects.where('deleted').equals(0).sortBy('order'), []) ?? []
-  const parsed = useMemo(
-    () => parseQuickAdd(text, projects.map((p) => p.name), new Date(), { dates: !datesOff }),
-    [text, projects, datesOff],
-  )
+  const parsed = useMemo(() => {
+    const p = parseQuickAdd(text, projects.map((p) => p.name), new Date(), { dates: !datesOff })
+    if (p.due || datesOff) return p
+    if (pickedDue) return { ...p, due: pickedDue.due, time: pickedDue.time, recurrence: pickedDue.recurrence }
+    return defaultDue ? { ...p, due: defaultDue } : p
+  }, [text, projects, datesOff, defaultDue, pickedDue])
+  const projectId = pickedProject !== undefined ? pickedProject : defaultProjectId
 
-  useEffect(() => {
+  const reset = () => {
     setText('')
     setDatesOff(false)
+    setPickedProject(undefined)
+    setPickedDue(undefined)
+  }
+
+  useEffect(() => {
+    reset()
     inputRef.current?.focus()
   }, [focusSignal])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!parsed.title) return
-    await addTask(parsed, defaultProjectId)
-    setText('')
-    setDatesOff(false)
+    await addTask(parsed, projectId, order)
+    reset()
     onDone?.()
   }
 
   const lower = parsed.projectName?.toLowerCase()
   const isNew = lower !== undefined && !projects.some((p) => p.name.toLowerCase() === lower)
-  const projectLabel = parsed.projectName ?? projects.find((p) => p.id === defaultProjectId)?.name ?? 'Inbox'
+  const projectLabel = parsed.projectName ?? projects.find((p) => p.id === projectId)?.name ?? 'Inbox'
 
   return (
     <form
-      className="quick-add"
+      className={variant === 'inline' ? 'quick-add inline' : 'quick-add'}
       onSubmit={submit}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
@@ -99,27 +133,78 @@ export function QuickAddForm({ defaultProjectId = null, focusSignal = 0, onDone,
         />
       </div>
       <div className="qa-meta">
-        {parsed.due && (
-          <span className="chip date">
-            {parsed.recurrence ? '↻ ' : ''}
-            {formatDue(parsed.due, parsed.time)}
-            <button type="button" className="chip-x" aria-label="Remove date" onClick={() => setDatesOff(true)}>
+        <span className={parsed.due ? 'chip date' : 'chip'}>
+          <Menu
+            className="chip-btn"
+            align="left"
+            label={parsed.due ? `${parsed.recurrence ? '↻ ' : ''}${formatDue(parsed.due, parsed.time)}` : '▦ Date'}
+          >
+            {(close) => (
+              <DatePanel
+                value={{ due: parsed.due, time: parsed.time, recurrence: parsed.recurrence }}
+                onChange={(v) => {
+                  setText((t) => strip(t, parsed.tokens, 'date'))
+                  setDatesOff(false)
+                  setPickedDue(v)
+                }}
+                onClose={() => {
+                  close()
+                  inputRef.current?.focus()
+                }}
+              />
+            )}
+          </Menu>
+          {parsed.due && (
+            <button
+              type="button"
+              className="chip-x"
+              aria-label="Remove date"
+              onClick={() => {
+                setDatesOff(true)
+                setPickedDue(undefined)
+              }}
+            >
               ✕
             </button>
-          </span>
-        )}
+          )}
+        </span>
         <span className="chip">
-          <span className="muted">#</span> {projectLabel}
-          {isNew && <span className="muted"> (new)</span>}
+          <Menu className="chip-btn" align="left" label={<><span className="muted">#</span> {projectLabel}{isNew && <span className="muted"> (new)</span>}</>}>
+            {(close) => (
+              <ProjectPicker
+                projects={projects.filter((p) => !p.archived)}
+                current={projectId}
+                onPick={(id) => {
+                  setText((t) => strip(t, parsed.tokens, 'project'))
+                  setPickedProject(id)
+                  close()
+                  inputRef.current?.focus()
+                }}
+              />
+            )}
+          </Menu>
         </span>
         {parsed.priority < 4 && <span className={`chip prio p${parsed.priority}`}>P{parsed.priority}</span>}
         <span className="spacer" />
-        <button type="button" className="qa-close" aria-label="Close" onClick={onCancel}>
-          ✕
-        </button>
-        <button type="submit" className="qa-submit" aria-label="Add task" disabled={!parsed.title}>
-          ↑
-        </button>
+        {variant === 'inline' ? (
+          <>
+            <button type="button" onClick={onCancel}>
+              Cancel
+            </button>
+            <button type="submit" className="primary" disabled={!parsed.title}>
+              Add task
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="qa-close" aria-label="Close" onClick={onCancel}>
+              ✕
+            </button>
+            <button type="submit" className="qa-submit" aria-label="Add task" disabled={!parsed.title}>
+              ↑
+            </button>
+          </>
+        )}
       </div>
     </form>
   )

@@ -9,7 +9,7 @@ function ago(ms: number): string {
 }
 
 export function SyncStatus() {
-  const { state, pending, signIn, signOut } = useSync()
+  const { state, pending, signIn, signOut, syncNow } = useSync()
   const [, rerender] = useState(0)
 
   useEffect(() => {
@@ -43,6 +43,9 @@ export function SyncStatus() {
         {label}
         {pending > 0 && state.status !== 'syncing' ? ` · ${pending} pending` : ''}
       </span>
+      <button className="link" onClick={syncNow} disabled={state.status === 'syncing'} title="Sync now">
+        ↻
+      </button>
       <button className="link" onClick={signOut}>
         Sign out
       </button>

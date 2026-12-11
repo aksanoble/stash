@@ -1,4 +1,4 @@
-import { db, deviceId, getMeta, setMeta, tableFor, type Entity, type Op, type Project, type Task } from '../db'
+import { db, deviceId, getMeta, setMeta, tableFor, type AnyRecord, type Entity, type Op } from '../db'
 import * as drive from './drive'
 import { receive, tick } from './hlc'
 
@@ -12,7 +12,7 @@ const byHlc = (a: Op, b: Op) => (a.hlc < b.hlc ? -1 : a.hlc > b.hlc ? 1 : 0)
 
 export async function applyRemote(ops: Op[]) {
   ops.sort(byHlc)
-  await db.transaction('rw', db.tasks, db.projects, async () => {
+  await db.transaction('rw', db.tasks, db.projects, db.completions, db.filters, async () => {
     for (const op of ops) {
       receive(op.hlc)
       const table = tableFor(op.entity)
@@ -27,15 +27,15 @@ export async function applyRemote(ops: Op[]) {
       }
       if (!Object.keys(patch).length) continue
       if (existing) await table.update(op.id, { ...patch, _clock })
-      else await table.put({ id: op.id, ...patch, _clock } as Task | Project)
+      else await table.put({ id: op.id, ...patch, _clock } as AnyRecord)
     }
   })
 }
 
 export async function seedOutbox(all: boolean) {
   const device = await deviceId()
-  const entities: Entity[] = ['project', 'task']
-  await db.transaction('rw', db.tasks, db.projects, db.outbox, async () => {
+  const entities: Entity[] = ['project', 'task', 'completion', 'filter']
+  await db.transaction('rw', db.tasks, db.projects, db.completions, db.filters, db.outbox, async () => {
     for (const entity of entities) {
       const table = tableFor(entity)
       for (const record of await table.toArray()) {

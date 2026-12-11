@@ -60,7 +60,7 @@ export function useSync() {
 
   useEffect(() => {
     run()
-    const interval = setInterval(run, 60_000)
+    const interval = setInterval(run, 5 * 60_000)
     window.addEventListener('focus', run)
     return () => {
       clearInterval(interval)
@@ -92,5 +92,5 @@ export function useSync() {
     setState({ status: 'signed-out' })
   }
 
-  return { state, pending, signIn, signOut }
+  return { state, pending, signIn, signOut, syncNow: run }
 }
