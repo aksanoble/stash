@@ -94,3 +94,10 @@ export async function syncOnce(token: string) {
 export async function resetSync() {
   await db.meta.delete('pageToken')
 }
+
+export async function clearLocalData() {
+  await db.transaction('rw', [db.tasks, db.projects, db.completions, db.filters, db.outbox, db.meta], async () => {
+    await Promise.all([db.tasks.clear(), db.projects.clear(), db.completions.clear(), db.filters.clear(), db.outbox.clear()])
+    await db.meta.delete('pageToken')
+  })
+}

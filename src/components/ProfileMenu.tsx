@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { db } from '../db'
 import type { Profile } from '../sync/drive'
 import { useSync } from '../sync/useSync'
+import { ConfirmDialog } from './ConfirmDialog'
 import { Icon } from './Icon'
 import { ContextMenu } from './Menu'
 
@@ -38,6 +40,17 @@ interface Props {
 export function ProfileMenu({ onTheme, onReporting }: Props) {
   const { state, pending, profile, signIn, signOut, syncNow } = useSync()
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
+  const [signingOut, setSigningOut] = useState<{ unsynced: number } | null>(null)
+
+  const confirmSignOut = async () => {
+    if (!signingOut?.unsynced) {
+      await syncNow()
+      const unsynced = await db.outbox.count()
+      if (unsynced) return setSigningOut({ unsynced })
+    }
+    setSigningOut(null)
+    await signOut()
+  }
   const [, rerender] = useState(0)
 
   useEffect(() => {
@@ -140,7 +153,7 @@ export function ProfileMenu({ onTheme, onReporting }: Props) {
                 )}
                 <hr />
                 {signedIn ? (
-                  <button className="menu-item" onClick={run(signOut)}>
+                  <button className="menu-item" onClick={run(() => setSigningOut({ unsynced: 0 }))}>
                     <span>
                       <span className="mi-icon">
                         <Icon name="logout" size={18} />
@@ -164,6 +177,18 @@ export function ProfileMenu({ onTheme, onReporting }: Props) {
             )
           }}
         </ContextMenu>
+      )}
+      {signingOut && (
+        <ConfirmDialog
+          title="Sign out?"
+          confirmLabel={signingOut.unsynced ? 'Sign out anyway' : 'Sign out'}
+          onCancel={() => setSigningOut(null)}
+          onConfirm={confirmSignOut}
+        >
+          {signingOut.unsynced
+            ? `${signingOut.unsynced} ${signingOut.unsynced === 1 ? 'change' : 'changes'} couldn't be synced and will be lost.`
+            : 'Your tasks will be removed from this device. They stay in your Google Drive and come back when you sign in again.'}
+        </ConfirmDialog>
       )}
     </>
   )

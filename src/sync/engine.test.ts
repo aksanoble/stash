@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db'
-import { applyRemote, seedOutbox } from './engine'
+import { applyRemote, clearLocalData, seedOutbox } from './engine'
 
 const hlc = (ms: number, device = 'remote') => `${String(ms).padStart(15, '0')}:00000:${device}`
 
@@ -63,5 +63,21 @@ describe('seedOutbox', () => {
     await applyRemote([{ hlc: hlc(1), entity: 'task', id: 't1', fields: base }])
     await seedOutbox(true)
     expect(await db.outbox.count()).toBe(1)
+  })
+})
+
+describe('clearLocalData', () => {
+  it('removes synced data but keeps the device id', async () => {
+    await applyRemote([{ hlc: hlc(1), entity: 'task', id: 't1', fields: base }])
+    await db.outbox.add({ hlc: hlc(2), entity: 'task', id: 't1', fields: { title: 'x' } })
+    await db.meta.bulkPut([
+      { key: 'deviceId', value: 'd1' },
+      { key: 'pageToken', value: 'p1' },
+    ])
+    await clearLocalData()
+    expect(await db.tasks.count()).toBe(0)
+    expect(await db.outbox.count()).toBe(0)
+    expect(await db.meta.get('pageToken')).toBeUndefined()
+    expect((await db.meta.get('deviceId'))?.value).toBe('d1')
   })
 })

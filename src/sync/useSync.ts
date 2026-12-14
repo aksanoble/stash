@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { db } from '../db'
 import * as auth from './auth'
 import { AuthError, profile as fetchProfile, type Profile } from './drive'
-import { resetSync, seedOutbox, syncOnce } from './engine'
+import { clearLocalData, resetSync, seedOutbox, syncOnce } from './engine'
 
 export type SyncStatus = 'unconfigured' | 'signed-out' | 'signing-in' | 'syncing' | 'synced' | 'error'
 
@@ -120,7 +120,7 @@ export function useSync() {
 
   const signOut = async () => {
     await auth.signOut()
-    await resetSync()
+    await clearLocalData()
     setProfile(null)
     writeProfile(null)
     profileFetched.current = false
