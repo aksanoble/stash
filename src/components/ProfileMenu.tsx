@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { db } from '../db'
 import type { Profile } from '../sync/drive'
-import { useSync } from '../sync/useSync'
+import type { useSync } from '../sync/useSync'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Icon } from './Icon'
 import { ContextMenu } from './Menu'
@@ -33,12 +33,13 @@ function Avatar({ profile, size }: { profile: Profile | null; size: number }) {
 }
 
 interface Props {
+  sync: ReturnType<typeof useSync>
   onTheme: () => void
   onReporting: () => void
 }
 
-export function ProfileMenu({ onTheme, onReporting }: Props) {
-  const { state, pending, profile, signIn, signOut, syncNow } = useSync()
+export function ProfileMenu({ sync, onTheme, onReporting }: Props) {
+  const { state, pending, profile, signIn, signOut, syncNow } = sync
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
   const [signingOut, setSigningOut] = useState<{ unsynced: number } | null>(null)
 

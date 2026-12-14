@@ -7,6 +7,9 @@ import { InlineAdd } from './components/InlineAdd'
 import { ContextMenu, Menu } from './components/Menu'
 import { ProjectDialog } from './components/ProjectDialog'
 import { ProfileMenu } from './components/ProfileMenu'
+import { Welcome } from './components/Welcome'
+import { syncConfigured } from './sync/auth'
+import { useSync } from './sync/useSync'
 import { QuickAddForm } from './components/QuickAddForm'
 import { TaskItem } from './components/TaskItem'
 import { TaskView } from './components/TaskView'
@@ -112,6 +115,7 @@ const DATE_QUERY = /\b(today|tomorrow|yesterday|overdue|od|date|due|days?|no tim
 const byPriorityDefault = (a: Task, b: Task) => a.priority - b.priority || bySmart(a, b)
 
 export default function App() {
+  const sync = useSync()
   const [view, setView] = useState<View>({ kind: 'today' })
   const [quickAdd, setQuickAdd] = useState(false)
   const [openTaskId, setOpenTaskId] = useState<string | null>(null)
@@ -727,11 +731,13 @@ export default function App() {
     )
   }
 
+  if (syncConfigured && !sync.mode) return <Welcome sync={sync} />
+
   return (
     <div className="app">
       <aside className="sidebar">
         <div className="sidebar-top">
-          <ProfileMenu onTheme={() => setThemeOpen(true)} onReporting={() => setView({ kind: 'reporting' })} />
+          <ProfileMenu sync={sync} onTheme={() => setThemeOpen(true)} onReporting={() => setView({ kind: 'reporting' })} />
         </div>
         <button className="add-task" onClick={() => setQuickAdd(true)}>
           <span className="plus-circle">

@@ -47,7 +47,33 @@ function writeProfile(p: Profile | null) {
   }
 }
 
+export type Mode = 'google' | 'local' | null
+
+const MODE_KEY = 'mode'
+
+function readMode(): Mode {
+  try {
+    return localStorage.getItem(MODE_KEY) as Mode
+  } catch {
+    return null
+  }
+}
+
+function writeMode(m: Mode) {
+  try {
+    if (m) localStorage.setItem(MODE_KEY, m)
+    else localStorage.removeItem(MODE_KEY)
+  } catch {
+    // falls back to the welcome screen
+  }
+}
+
 export function useSync() {
+  const [mode, setModeState] = useState(readMode)
+  const setMode = useCallback((m: Mode) => {
+    setModeState(m)
+    writeMode(m)
+  }, [])
   const [profile, setProfile] = useState(readProfile)
   const profileFetched = useRef(false)
   const [state, setState] = useState<SyncState>({ status: auth.syncConfigured ? 'signed-out' : 'unconfigured' })
@@ -68,9 +94,11 @@ export function useSync() {
         setState((s) => (s.status === 'signed-out' ? s : { ...s, status: 'syncing' }))
         if (!(await syncWithRetry())) {
           setState({ status: 'signed-out' })
+          if (readMode() === 'google') setMode(null)
           return
         }
         setState({ status: 'synced', lastSynced: Date.now() })
+        setMode('google')
         if (!profileFetched.current) {
           profileFetched.current = true
           const token = await auth.getToken()
@@ -88,7 +116,7 @@ export function useSync() {
     } finally {
       running.current = false
     }
-  }, [])
+  }, [setMode])
 
   useEffect(() => {
     run()
@@ -125,7 +153,8 @@ export function useSync() {
     writeProfile(null)
     profileFetched.current = false
     setState({ status: 'signed-out' })
+    setMode(null)
   }
 
-  return { state, pending, profile, signIn, signOut, syncNow: run }
+  return { state, pending, profile, mode, continueLocally: () => setMode('local'), signIn, signOut, syncNow: run }
 }
