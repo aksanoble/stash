@@ -1,20 +1,13 @@
-import { db, deviceId, getMeta, setMeta, tableFor, type AnyRecord, type Entity, type Op } from '../db'
+import { db, deviceId, getMeta, setMeta, tableFor, type AnyRecord, type Op } from '../db'
 import * as drive from './drive'
 import { receive, tick } from './hlc'
+import { ENTITIES, snapshotOps, type Snapshot } from './snapshot'
 
 interface OpsFile {
   v: 1
   device: string
   ops: Op[]
 }
-
-export interface Snapshot {
-  v: 2
-  device: string
-  records: Record<Entity, AnyRecord[]>
-}
-
-const ENTITIES: Entity[] = ['project', 'task', 'completion', 'filter']
 
 const byHlc = (a: Op, b: Op) => (a.hlc < b.hlc ? -1 : a.hlc > b.hlc ? 1 : 0)
 
@@ -53,17 +46,6 @@ export async function seedOutbox() {
       }
     }
   })
-}
-
-export function snapshotOps(snapshot: Snapshot): Op[] {
-  const ops: Op[] = []
-  for (const entity of ENTITIES)
-    for (const { id, _clock = {}, ...fields } of snapshot.records[entity] ?? []) {
-      const groups = new Map<string, Record<string, unknown>>()
-      for (const [k, v] of Object.entries(fields)) if (_clock[k]) groups.set(_clock[k], { ...groups.get(_clock[k]), [k]: v })
-      for (const [hlc, f] of groups) ops.push({ hlc, entity, id, fields: f })
-    }
-  return ops
 }
 
 async function readFile(token: string, f: drive.DriveFile): Promise<Op[]> {

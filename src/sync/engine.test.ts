@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, deviceId } from '../db'
-import { applyRemote, clearLocalData, seedOutbox, syncOnce, type Snapshot } from './engine'
+import { applyRemote, clearLocalData, seedOutbox, syncOnce } from './engine'
+import type { Snapshot } from './snapshot'
 
 const fake = vi.hoisted(() => {
   class NotFoundError extends Error {}

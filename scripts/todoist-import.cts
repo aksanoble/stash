@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import type { Op } from '../src/db'
 import { buildActiveOps, TodoistClient, type TodoistFilter, type TodoistProject, type TodoistTask } from '../src/import/todoist'
 import * as drive from '../src/sync/drive'
+import { snapshotOps, type Snapshot } from '../src/sync/snapshot'
 
 const DEVICE = 'todoist-import'
 const upload = process.argv.includes('--upload')
@@ -36,9 +37,11 @@ async function googleToken(): Promise<string> {
 async function existingState(token: string) {
   const projects = new Map<string, { name?: string; deleted?: number; clock: Record<string, string> }>()
   let maxMs = 0
-  const files = (await drive.listFiles(token)).filter((f) => f.name.startsWith('ops-'))
+  const files = (await drive.listFiles(token)).filter((f) => f.name.startsWith('ops-') || f.name.startsWith('device-'))
   for (const f of files) {
-    const { ops } = await drive.download<{ ops: Op[] }>(token, f.id)
+    const ops = f.name.startsWith('device-')
+      ? snapshotOps(await drive.downloadGzip<Snapshot>(token, f.id))
+      : (await drive.download<{ ops: Op[] }>(token, f.id)).ops
     for (const op of ops) {
       maxMs = Math.max(maxMs, Number(op.hlc.split(':')[0]))
       if (op.entity !== 'project') continue
@@ -80,8 +83,8 @@ async function main() {
   const name = `ops-${DEVICE}-${startMs}.json`
   const content = { v: 1, device: DEVICE, ops }
   if (!upload) {
-    const out = `${process.env.OUT_DIR ?? '.'}/${name}`
-    writeFileSync(out, JSON.stringify(content, null, 2))
+    const out = `${process.env.OUT_DIR ?? `${homedir()}/.config/stash`}/${name}`
+    writeFileSync(out, JSON.stringify(content, null, 2), { mode: 0o600 })
     console.log(`Dry run: wrote ${ops.length} ops to ${out}. Run with --upload to send them to Drive.`)
     return
   }
