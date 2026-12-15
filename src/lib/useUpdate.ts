@@ -1,5 +1,5 @@
+import { invoke } from '@tauri-apps/api/core'
 import { relaunch } from '@tauri-apps/plugin-process'
-import { check } from '@tauri-apps/plugin-updater'
 import { useEffect, useState } from 'react'
 import { isDesktop } from '../sync/auth'
 
@@ -11,14 +11,15 @@ export function useUpdate() {
   useEffect(() => {
     if (!isDesktop || import.meta.env.DEV) return
     let busy = false
+    let done = false
     const run = async () => {
-      if (busy) return
+      if (busy || done) return
       busy = true
       try {
-        const update = await check()
-        if (update) {
-          await update.downloadAndInstall()
-          setReady(update.version)
+        const version = await invoke<string | null>('install_update')
+        if (version) {
+          done = true
+          setReady(version)
         }
       } catch (e) {
         console.warn('update check failed', e)

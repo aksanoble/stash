@@ -1,5 +1,6 @@
 mod google;
 mod shortcut;
+mod update;
 
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 #[cfg(target_os = "macos")]
@@ -73,7 +74,8 @@ pub fn run() {
             google::google_access_token,
             google::google_sign_out,
             shortcut::get_quick_add_shortcut,
-            shortcut::set_quick_add_shortcut
+            shortcut::set_quick_add_shortcut,
+            update::install_update
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

@@ -1856,6 +1856,8 @@ button.link {
 }
 
 .update-ready {
+  position: sticky;
+  bottom: 0;
   margin-top: auto;
   display: flex;
   align-items: center;
