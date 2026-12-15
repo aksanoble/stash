@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/logo.svg" width="96" height="96" alt="Stash logo" />
+  <a href="https://github.com/aksanoble/stash/releases/latest"><img src="public/logo.svg" width="96" height="96" alt="Download Stash" /></a>
 </p>
 
 <h1 align="center">Stash</h1>
