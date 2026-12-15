@@ -184,3 +184,11 @@ td:first-child {
 ol li {
   margin-bottom: 8px;
 }
+
+pre {
+  overflow-x: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+}

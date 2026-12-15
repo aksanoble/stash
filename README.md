@@ -26,10 +26,24 @@
 **[Download Stash for Mac](https://github.com/aksanoble/stash/releases/latest)**. Get the `.dmg` from the latest release. It runs on Apple silicon and Intel Macs with macOS 11 or later.
 
 1. Open the `.dmg` and drag Stash into Applications.
-2. Open Stash. macOS says it can't verify the app. Click **Done**.
-3. Go to **System Settings → Privacy & Security** and click **Open Anyway** next to Stash, then confirm with your password.
+2. Open Stash from Applications.
 
-macOS asks once because Stash isn't signed with a paid Apple certificate yet. Every release is built from this repository by GitHub Actions.
+The first time, macOS shows **"Stash.app" Not Opened. Apple could not verify "Stash.app" is free of malware…** To open it:
+
+1. Click **Done**. Don't click Move to Bin.
+2. Open **System Settings → Privacy & Security** and scroll to the bottom.
+3. Next to **"Stash.app" was blocked to protect your Mac**, click **Open Anyway**.
+4. Click **Open Anyway** again and enter your Mac password.
+
+You only do this once. If the button isn't there, open Stash again and go back to System Settings; macOS only shows it for a while after a blocked launch.
+
+Or run this in Terminal, which removes the "downloaded from the internet" flag on Stash only:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Stash.app
+```
+
+macOS shows the warning because Stash isn't signed with a paid Apple certificate yet. Every release is built from this repository by GitHub Actions.
 
 Stash updates itself. It checks for new versions in the background, and a **Restart to update** button appears in the sidebar when one is ready.
 
