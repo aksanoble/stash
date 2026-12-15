@@ -15,6 +15,7 @@ import { TaskItem } from './components/TaskItem'
 import { TaskView } from './components/TaskView'
 import { ShortcutDialog } from './components/ShortcutDialog'
 import { ThemeDialog } from './components/ThemeDialog'
+import { useUpdate } from './lib/useUpdate'
 import { db, type Completion, type Filter, type Project, type Task } from './db'
 import { colorHex } from './lib/colors'
 import { applyFilter, type FilterContext } from './lib/filter'
@@ -126,6 +127,7 @@ export default function App() {
   const [projectQuery, setProjectQuery] = useState('')
   const [themeOpen, setThemeOpen] = useState(false)
   const [shortcutOpen, setShortcutOpen] = useState(false)
+  const update = useUpdate()
   const [archivedOnly, setArchivedOnly] = useState(false)
   const [projectCtx, setProjectCtx] = useState<{ project: Project; x: number; y: number } | null>(null)
   const [deletingTask, setDeletingTask] = useState<Task | null>(null)
@@ -778,6 +780,12 @@ export default function App() {
           </button>
         </div>
         {projects.map((p) => projectRow(p))}
+        {update.ready && (
+          <button className="update-ready" onClick={update.restart}>
+            <Icon name="refresh" size={16} />
+            Restart to update to {update.ready}
+          </button>
+        )}
       </aside>
 
       <main className="main">

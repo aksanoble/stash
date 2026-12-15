@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Download Stash for Mac</title>
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="description" content="Download Stash, the free open-source Todoist alternative, for macOS. Install steps for first launch." />
+    <link rel="canonical" href="https://stash.kanthi.io/install.html" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="logo" href="/"><img src="/logo.svg" alt="" width="28" height="28" />Stash<span>.</span></a>
+        <nav><a href="/">Home</a><a href="https://github.com/aksanoble/stash">GitHub</a></nav>
+      </header>
+
+      <h1>Download Stash for Mac</h1>
+      <p class="lead">Works on Apple silicon and Intel Macs running macOS 11 or later.</p>
+      <p><a class="button" href="https://github.com/aksanoble/stash/releases/latest">Download the latest version</a></p>
+      <p class="muted small">On the release page, download the file ending in <code>.dmg</code>.</p>
+
+      <h2>Install</h2>
+      <ol>
+        <li>Open the <code>.dmg</code> and drag Stash into Applications.</li>
+        <li>Open Stash from Applications. macOS says it can't check Stash for malicious software. Click <strong>Done</strong>.</li>
+        <li>Open <strong>System Settings → Privacy &amp; Security</strong>, scroll down, and click <strong>Open Anyway</strong> next to Stash.</li>
+        <li>Confirm with your Mac password. Stash opens, and you won't see this again.</li>
+      </ol>
+      <p>
+        macOS shows this because Stash is not yet signed with a paid Apple developer certificate. The
+        <a href="https://github.com/aksanoble/stash">source code</a> is public, and every release is built from it by GitHub Actions.
+      </p>
+
+      <h2>Updates</h2>
+      <p>
+        Stash checks for updates when it starts and every few hours. It downloads them in the background, and a
+        <strong>Restart to update</strong> button appears in the sidebar when one is ready. Updates are signed, and Stash
+        refuses any update that isn't.
+      </p>
+
+      <footer>
+        <a href="/">Home</a>
+        <a href="privacy.html">Privacy policy</a>
+        <a href="terms.html">Terms of service</a>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -54,6 +54,14 @@ Each device keeps a full copy of your tasks in a local database. When sync is on
 
 Stash only asks for the `drive.appdata` scope. It can't read or change any other file in your Drive.
 
+## Download
+
+Get the latest Mac build from [Releases](https://github.com/aksanoble/stash/releases/latest) and follow the [install steps](https://stash.kanthi.io/install.html). Stash updates itself after that.
+
+## Releasing
+
+Bump `version` in `src-tauri/tauri.conf.json`, commit, then push a matching tag (`git tag v0.2.0 && git push origin v0.2.0`). The Release workflow builds a universal macOS app, signs the update, and publishes it with `latest.json`. Installed copies pick it up on their next check.
+
 ## Build from source
 
 Stash is built with [Tauri 2](https://tauri.app), React and TypeScript. It runs on macOS. Windows and Linux builds should work but are untested.
