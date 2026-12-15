@@ -121,3 +121,51 @@ footer a {
   border-radius: 10px;
   border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
 }
+
+h3 {
+  font-size: 17px;
+  margin: 24px 0 4px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  margin: 16px 0;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+th {
+  font-weight: 600;
+}
+
+td:first-child {
+  color: var(--muted);
+  width: 34%;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 13px;
+}
+
+@media (max-width: 520px) {
+  table {
+    font-size: 13px;
+  }
+
+  th,
+  td {
+    padding: 6px;
+  }
+}

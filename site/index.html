@@ -11,16 +11,33 @@
     <meta property="og:image" content="https://stash.kanthi.io/screenshot.png" />
     <meta property="og:url" content="https://stash.kanthi.io/" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://stash.kanthi.io/" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Stash",
+        "description": "Free, open-source Todoist alternative with global quick add, natural-language dates, recurring tasks and projects. Local-first, syncs through your own Google Drive.",
+        "applicationCategory": "ProductivityApplication",
+        "operatingSystem": "macOS",
+        "url": "https://stash.kanthi.io/",
+        "image": "https://stash.kanthi.io/screenshot.png",
+        "license": "https://opensource.org/licenses/MIT",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "sameAs": ["https://github.com/aksanoble/stash"]
+      }
+    </script>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <main>
       <header>
         <a class="logo" href="/"><img src="/logo.svg" alt="" width="28" height="28" />Stash<span>.</span></a>
-        <nav><a href="https://github.com/aksanoble/stash">GitHub</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
+        <nav><a href="todoist-alternative.html">Todoist alternative</a><a href="https://github.com/aksanoble/stash">GitHub</a></nav>
       </header>
 
-      <h1>Capture a task from anywhere.</h1>
+      <h1>The open-source Todoist alternative that keeps your tasks in your own Drive.</h1>
       <p class="lead">
         Stash is a free, open-source Todoist alternative with a global quick-add shortcut. Your tasks stay on your devices
         and sync through your own Google Drive. Your tasks never pass through a Stash server.
@@ -28,10 +45,11 @@
       <p><a href="https://github.com/aksanoble/stash">Get Stash on GitHub</a></p>
       <img class="shot" src="screenshot.png" alt="Stash Today view" width="1456" height="780" />
 
-      <h2>Quick add</h2>
+      <h2>Quick add from any app</h2>
       <p>
-        Press <kbd>Ctrl</kbd> <kbd>Option</kbd> <kbd>Space</kbd> in any app, type the task, and press Enter. Stash
-        understands projects, priorities and dates as you type: <code>Pay rent every 1st #Home p1</code>.
+        Press <kbd>Ctrl</kbd> <kbd>Option</kbd> <kbd>Space</kbd> in any app, type the task, and press Enter. You can change
+        the shortcut in the app. Stash understands projects, priorities and dates as you type:
+        <code>Pay rent every 1st #Home p1</code>.
       </p>
 
       <h2>Dates the way you say them</h2>
@@ -46,7 +64,36 @@
         only Stash can access. It cannot see any of your other files.
       </p>
 
+      <h2>Everything you use every day</h2>
+      <ul>
+        <li>Inbox, Today and Upcoming views, with overdue tasks on top</li>
+        <li>Projects with colours, favourites and archive</li>
+        <li>Priorities p1 to p4</li>
+        <li>Filters such as <code>today | overdue</code> and <code>#Work &amp; p1</code></li>
+        <li>Grouping and sorting by date, priority, date added or name</li>
+        <li>Search, including completed tasks, and a completed-tasks report</li>
+        <li>Light and dark themes</li>
+        <li>Works offline</li>
+      </ul>
+
+      <h2>Questions</h2>
+      <h3>Is Stash free?</h3>
+      <p>Yes. Stash is free and open source under the MIT licence. There is no paid plan.</p>
+      <h3>Can I move my tasks from Todoist?</h3>
+      <p>
+        Yes. A script in the repository copies your Todoist projects, tasks, recurring dates and filters into Stash. See
+        <a href="todoist-alternative.html">Stash as a Todoist alternative</a>.
+      </p>
+      <h3>Where are my tasks stored?</h3>
+      <p>
+        On your device. If you turn on sync, a copy is kept in a hidden app folder in your own Google Drive. Stash has no
+        database of its own.
+      </p>
+      <h3>Which platforms does it run on?</h3>
+      <p>macOS today. A web version you can install from the browser is in progress.</p>
+
       <footer>
+        <a href="todoist-alternative.html">Todoist alternative</a>
         <a href="https://github.com/aksanoble/stash">Source code (MIT)</a>
         <a href="privacy.html">Privacy policy</a>
         <a href="terms.html">Terms of service</a>

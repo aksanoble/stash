@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Open-source Todoist alternative: Stash vs Todoist</title>
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="description" content="Looking for an open-source, free Todoist alternative? Compare Stash and Todoist: quick add, natural-language dates, recurring tasks, filters, privacy and price, and how to import your Todoist tasks." />
+    <meta property="og:title" content="Stash vs Todoist: an open-source Todoist alternative" />
+    <meta property="og:description" content="Free, local-first, syncs through your own Google Drive. See what Stash does and doesn't do compared with Todoist." />
+    <meta property="og:image" content="https://stash.kanthi.io/screenshot.png" />
+    <meta property="og:url" content="https://stash.kanthi.io/todoist-alternative.html" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://stash.kanthi.io/todoist-alternative.html" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="logo" href="/"><img src="/logo.svg" alt="" width="28" height="28" />Stash<span>.</span></a>
+        <nav><a href="/">Home</a><a href="https://github.com/aksanoble/stash">GitHub</a></nav>
+      </header>
+
+      <h1>An open-source Todoist alternative</h1>
+      <p class="lead">
+        Stash works the way Todoist does: Inbox, Today, Upcoming, projects, priorities and filters, with quick add from any
+        app. The difference is where your tasks live. Stash keeps them on your device and syncs through your own Google
+        Drive, and the code is open source under the MIT licence.
+      </p>
+
+      <h2>Stash and Todoist compared</h2>
+      <table>
+        <thead>
+          <tr><th></th><th>Stash</th><th>Todoist</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Price</td><td>Free</td><td>Free plan, paid Pro and Business plans</td></tr>
+          <tr><td>Source code</td><td>Open source (MIT)</td><td>Closed source</td></tr>
+          <tr><td>Where tasks are stored</td><td>Your device and your own Google Drive</td><td>Todoist's servers</td></tr>
+          <tr><td>Account</td><td>None, sign in with Google only to sync</td><td>Todoist account</td></tr>
+          <tr><td>Global quick add shortcut</td><td>Yes, customisable</td><td>Yes</td></tr>
+          <tr><td>Natural-language dates and recurring tasks</td><td>Yes</td><td>Yes</td></tr>
+          <tr><td>Projects, priorities, filters</td><td>Yes</td><td>Yes</td></tr>
+          <tr><td>Works offline</td><td>Yes</td><td>Yes</td></tr>
+          <tr><td>Labels, subtasks, sections</td><td>Not yet</td><td>Yes</td></tr>
+          <tr><td>Reminders</td><td>Not yet</td><td>Yes</td></tr>
+          <tr><td>Sharing and collaboration</td><td>No</td><td>Yes</td></tr>
+          <tr><td>Apps</td><td>macOS (web version in progress)</td><td>Web, desktop and mobile</td></tr>
+        </tbody>
+      </table>
+      <p>
+        If you work alone and want a fast, private task list that feels like Todoist, Stash is a good fit. If you need to
+        share projects with a team or want mobile reminders, Todoist does more today.
+      </p>
+
+      <h2>Move your tasks from Todoist</h2>
+      <p>
+        The Stash repository includes an import script. It copies your Todoist projects, active tasks, recurring dates and
+        filters into Stash through your Google Drive. It only reads from Todoist and never changes your Todoist data.
+        Instructions are in the <a href="https://github.com/aksanoble/stash#import-from-todoist">README</a>.
+      </p>
+
+      <h2>Why your Drive</h2>
+      <p>
+        Stash asks Google for one narrow permission: a hidden app folder in your Drive. Stash can't see your other files.
+        Your tasks never pass through a Stash server, so there is no Stash database to leak or shut down.
+      </p>
+
+      <p><a href="https://github.com/aksanoble/stash">Get Stash on GitHub</a></p>
+
+      <footer>
+        <a href="/">Home</a>
+        <a href="https://github.com/aksanoble/stash">Source code (MIT)</a>
+        <a href="privacy.html">Privacy policy</a>
+        <a href="terms.html">Terms of service</a>
+      </footer>
+      <p class="muted small">Stash is not affiliated with Doist or Todoist. Todoist is a trademark of Doist.</p>
+    </main>
+  </body>
+</html>
