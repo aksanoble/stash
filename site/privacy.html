@@ -15,12 +15,12 @@
       </header>
 
       <h1>Privacy policy</h1>
-      <p class="updated">Last updated 10 December 2026</p>
+      <p class="updated">Last updated 15 December 2026</p>
 
       <h2>Summary</h2>
       <p>
-        Stash does not run servers and does not collect your data. Your tasks are stored on your devices and, if you
-        turn on sync, in your own Google Drive.
+        Stash does not collect your data. Your tasks are stored on your devices and, if you turn on sync, in your own
+        Google Drive. The web version uses one small sign-in service, described below, that never sees your tasks.
       </p>
 
       <h2>Data stored on your device</h2>
@@ -38,7 +38,16 @@
       <ul>
         <li>Stash uses this folder only to store and read your task data so your devices stay in sync.</li>
         <li>Data moves directly between your device and Google. It does not pass through any server run by Stash.</li>
-        <li>Your Google sign-in token is stored in your operating system's secure credential store, such as the macOS Keychain.</li>
+        <li>
+          In the desktop app, your Google sign-in token is stored in your operating system's secure credential store, such
+          as the macOS Keychain.
+        </li>
+        <li>
+          In the web app at app.stash.kanthi.io, a sign-in service run by Stash on Cloudflare exchanges your Google sign-in
+          for tokens. Your long-lived Google token is kept in a secure, HTTP-only cookie in your browser, and the service
+          uses it only to get short-lived access tokens for your browser. The service does not store tokens or log them, and
+          your tasks never pass through it.
+        </li>
         <li>Stash does not sell, share or transfer your data to anyone, and does not use it for advertising or to train models.</li>
       </ul>
       <p>

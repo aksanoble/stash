@@ -7,7 +7,7 @@
 <p align="center">
   <b>An open-source Todoist alternative for the desktop.</b><br />
   Quick add from anywhere, natural-language dates, recurring tasks, projects and filters.<br />
-  Your tasks live on your device and sync through your own Google Drive. No account, no server.
+  Your tasks live on your device and sync through your own Google Drive. No account, and no server ever holds your tasks.
 </p>
 
 <p align="center">

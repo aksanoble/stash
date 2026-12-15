@@ -1,8 +1,9 @@
 import { invoke } from '@tauri-apps/api/core'
 
 const clientId: string | undefined = import.meta.env.VITE_GOOGLE_CLIENT_ID
+const isDesktop = '__TAURI_INTERNALS__' in window
 
-export const syncConfigured = Boolean(clientId)
+export const syncConfigured = isDesktop ? Boolean(clientId) : import.meta.env.PROD
 
 interface AccessToken {
   access_token: string
@@ -18,7 +19,7 @@ function remember(t: AccessToken): string {
 
 export async function getToken(): Promise<string | null> {
   if (cached && cached.exp - 60_000 > Date.now()) return cached.token
-  const t = await invoke<AccessToken | null>('google_access_token', { clientId })
+  const t = isDesktop ? await invoke<AccessToken | null>('google_access_token', { clientId }) : await webToken()
   if (!t) {
     cached = null
     return null
@@ -30,11 +31,23 @@ export function clearToken() {
   cached = null
 }
 
+async function webToken(): Promise<AccessToken | null> {
+  const res = await fetch('/auth/token', { method: 'POST' })
+  if (res.status === 401) return null
+  if (!res.ok) throw new Error(`Sign-in service ${res.status}`)
+  return res.json()
+}
+
 export async function signIn(): Promise<void> {
+  if (!isDesktop) {
+    location.assign('/auth/login')
+    return new Promise(() => {})
+  }
   remember(await invoke<AccessToken>('google_sign_in', { clientId }))
 }
 
 export async function signOut(): Promise<void> {
   cached = null
-  await invoke('google_sign_out')
+  if (isDesktop) await invoke('google_sign_out')
+  else await fetch('/auth/logout', { method: 'POST' })
 }
