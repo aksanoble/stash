@@ -91,7 +91,7 @@ export async function downloadGzip<T>(token: string, id: string): Promise<T> {
 }
 
 function create(token: string, name: string, type: string, content: BlobPart): Promise<DriveFile> {
-  const boundary = `drivetodo${crypto.randomUUID()}`
+  const boundary = `stash${crypto.randomUUID()}`
   const part = (headers: string) => `--${boundary}\r\n${headers}\r\n\r\n`
   const body = new Blob([
     part('Content-Type: application/json; charset=UTF-8'),

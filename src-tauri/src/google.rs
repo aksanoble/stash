@@ -15,7 +15,7 @@ const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 const REVOKE_URL: &str = "https://oauth2.googleapis.com/revoke";
 const SCOPE: &str = "https://www.googleapis.com/auth/drive.appdata";
-const KEYRING_SERVICE: &str = "app.drivetodo.desktop";
+const KEYRING_SERVICE: &str = "io.kanthi.stash";
 const KEYRING_USER: &str = "google-refresh-token";
 
 #[derive(Serialize)]

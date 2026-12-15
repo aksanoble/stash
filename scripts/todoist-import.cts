@@ -18,7 +18,7 @@ function env(name: string): string {
 }
 
 async function googleToken(): Promise<string> {
-  const refresh = execFileSync('security', ['find-generic-password', '-s', 'app.drivetodo.desktop', '-a', 'google-refresh-token', '-w'], {
+  const refresh = execFileSync('security', ['find-generic-password', '-s', 'io.kanthi.stash', '-a', 'google-refresh-token', '-w'], {
     encoding: 'utf8',
   }).trim()
   const res = await fetch('https://oauth2.googleapis.com/token', {

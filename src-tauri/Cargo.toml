@@ -1,17 +1,17 @@
 [package]
-name = "app"
+name = "stash"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
-license = ""
-repository = ""
+description = "Open-source Todoist alternative with Google Drive sync"
+authors = ["Akshay Kanthi"]
+license = "MIT"
+repository = "https://github.com/aksanoble/stash"
 edition = "2024"
 rust-version = "1.92"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]
-name = "app_lib"
+name = "stash_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

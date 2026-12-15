@@ -78,7 +78,7 @@ export interface Meta {
   value: unknown
 }
 
-export const db = new Dexie('drive-todo') as Dexie & {
+export const db = new Dexie('stash') as Dexie & {
   tasks: EntityTable<Task, 'id'>
   projects: EntityTable<Project, 'id'>
   completions: EntityTable<Completion, 'id'>
