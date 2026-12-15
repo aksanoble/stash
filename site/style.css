@@ -112,3 +112,12 @@ footer a {
   color: var(--muted);
   font-size: 14px;
 }
+
+.shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 24px 0;
+  border-radius: 10px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+}

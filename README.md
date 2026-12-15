@@ -1,32 +1,99 @@
-# React + TypeScript + Vite
+<p align="center">
+  <img src="public/logo.svg" width="96" height="96" alt="Stash logo" />
+</p>
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+<h1 align="center">Stash</h1>
 
-Currently, two official plugins are available:
+<p align="center">
+  <b>An open-source Todoist alternative for the desktop.</b><br />
+  Quick add from anywhere, natural-language dates, recurring tasks, projects and filters.<br />
+  Your tasks live on your device and sync through your own Google Drive. No account, no server.
+</p>
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+<p align="center">
+  <a href="https://stash.kanthi.io">Website</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#build-from-source">Build from source</a> ·
+  <a href="#import-from-todoist">Import from Todoist</a>
+</p>
 
-## React Compiler
+<p align="center">
+  <img src="docs/images/stash-dark.png" alt="Stash Today view in dark mode" width="900" />
+</p>
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Why Stash
 
-## Expanding the Oxlint configuration
+- **Local-first.** Everything is stored on your device and works offline. Sync is optional.
+- **Your Drive, not ours.** Sync uses a hidden app folder in your own Google Drive. Stash can't see your other files, and there is no Stash server holding your data.
+- **Familiar.** If you know Todoist, you already know Stash: Inbox, Today, Upcoming, projects, priorities p1–p4 and filters.
+- **Free and MIT licensed.**
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+## Features
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+- **Global quick add.** Press <kbd>Ctrl</kbd> <kbd>Option</kbd> <kbd>Space</kbd> in any app, type a task, press Enter.
+- **Natural-language input.** `Pay rent every 1st #Home p1` sets the project, priority and a monthly due date as you type.
+- **Dates the way you say them.** Today, tomorrow, next week, in 3 days, every weekday, every other Friday, every last day of the month.
+- **Recurring tasks** that repeat from the due date or from when you complete them.
+- **Inbox, Today, Upcoming** views, with overdue tasks grouped on top.
+- **Projects** with colours, favourites, archive and delete.
+- **Filters** such as `today | overdue`, `p1`, `#Work & no date` and `recurring`.
+- **Display options.** Group and sort by date, priority, date added or name.
+- **Search**, including completed tasks.
+- **Reporting** on tasks completed over time.
+- **Light and dark themes** with accent colours.
+- **Sync across devices** through Google Drive, merged field by field so offline edits on two machines don't overwrite each other.
+- **Import from Todoist**, including projects, tasks, recurrence and filters.
+
+<p align="center">
+  <img src="docs/images/stash-light.png" alt="Stash Today view in light mode" width="900" />
+</p>
+
+## How sync works
+
+Each device keeps a full copy of your tasks in a local database. When sync is on, each device writes one compressed file, `device-<id>.json`, to the Google Drive app data folder and replaces it when something changes. Other devices download the files that changed and merge them field by field using hybrid logical clocks. Deleted items are kept as tombstones so deletes reach every device.
+
+Stash only asks for the `drive.appdata` scope. It can't read or change any other file in your Drive.
+
+## Build from source
+
+Stash is built with [Tauri 2](https://tauri.app), React and TypeScript. It runs on macOS. Windows and Linux builds should work but are untested.
+
+Requirements: Node.js 20+, pnpm and Rust (stable).
+
+```sh
+git clone https://github.com/aksanoble/stash.git
+cd stash
+pnpm install
+pnpm tauri dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The app works without any configuration. Google Drive sync needs an OAuth client of your own:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), enable the Google Drive API and create an OAuth client of type **Desktop app**.
+2. Copy `.env.example` to `.env.local` and fill in `VITE_GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+3. Run `pnpm tauri dev` or `pnpm tauri build`.
+
+`.env.local` is ignored by git. Never commit it.
+
+## Import from Todoist
+
+1. Save a Todoist API token (Todoist → Settings → Integrations → Developer) to `~/.config/stash/todoist-token`.
+2. Sign in to Google in Stash once so the app has a Drive session.
+3. Run `pnpm import:todoist` to preview, then `pnpm import:todoist --upload` to write the import to your Drive. Stash picks it up on the next sync.
+
+## Tests
+
+```sh
+pnpm exec vitest run
+pnpm build
+```
+
+## Contributing
+
+Issues and pull requests are welcome. Please open an issue before starting on a large change.
+
+## License
+
+[MIT](LICENSE). Icons from [Tabler Icons](https://tabler.io/icons) and [Lucide](https://lucide.dev); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Stash is not affiliated with Doist or Todoist.
