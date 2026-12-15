@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{title}} · Stash</title>
+    <style>
+      :root {
+        --bg: #fcfaf8;
+        --card: #fff;
+        --text: #202020;
+        --muted: #666;
+        --border: #e6e6e3;
+        --accent: #dc4c3e;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #1f1f1f;
+          --card: #262626;
+          --text: #f2f2f2;
+          --muted: #a3a3a3;
+          --border: #333;
+          color-scheme: dark;
+        }
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: var(--bg);
+        color: var(--text);
+        font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+      main {
+        width: min(380px, calc(100vw - 32px));
+        padding: 36px 28px 28px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        text-align: center;
+      }
+      .mark {
+        position: relative;
+        width: 72px;
+        height: 72px;
+        margin: 0 auto 20px;
+      }
+      .badge {
+        position: absolute;
+        right: -6px;
+        bottom: -6px;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 3px solid var(--card);
+        display: grid;
+        place-items: center;
+        background: {{badge}};
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 21px;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="mark">
+        <svg viewBox="100 100 824 824" width="72" height="72" aria-hidden="true">
+          <rect x="100" y="100" width="824" height="824" rx="185" fill="#1f1f1f" />
+          <rect x="236" y="272" width="552" height="118" rx="30" fill="#dc4c3e" transform="rotate(-6 512 331)" />
+          <rect x="246" y="436" width="532" height="340" rx="38" fill="#dc4c3e" />
+          <path d="M386 610l84 82 168-168" fill="none" stroke="#fcfaf8" stroke-width="66" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span class="badge">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">{{icon}}</svg>
+        </span>
+      </div>
+      <h1>{{title}}</h1>
+      <p>{{body}}</p>
+    </main>
+  </body>
+</html>

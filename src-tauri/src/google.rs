@@ -4,7 +4,7 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -100,14 +100,26 @@ async fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, St
             continue;
         };
 
-        let message = if result.is_ok() {
-            "Signed in. You can close this tab and return to Stash."
+        let (title, body, badge, icon) = if result.is_ok() {
+            (
+                "You're signed in",
+                "Stash is syncing your tasks. You can close this tab.",
+                "#058527",
+                "<path d=\"M5 12l5 5l10 -10\"/>",
+            )
         } else {
-            "Sign-in failed. Return to Stash and try again."
+            (
+                "Sign-in didn't finish",
+                "Go back to Stash and try again.",
+                "#dc4c3e",
+                "<path d=\"M18 6l-12 12M6 6l12 12\"/>",
+            )
         };
-        let html = format!(
-            "<!doctype html><html><body style=\"font-family:-apple-system,sans-serif;padding:48px\"><h2>{message}</h2></body></html>"
-        );
+        let html = include_str!("signin.html")
+            .replace("{{title}}", title)
+            .replace("{{body}}", body)
+            .replace("{{badge}}", badge)
+            .replace("{{icon}}", icon);
         let response = format!(
             "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html}",
             html.len()
@@ -149,6 +161,10 @@ pub async fn google_sign_in(app: AppHandle, client_id: String) -> Result<AccessT
     let code = tokio::time::timeout(Duration::from_secs(300), wait_for_code(&listener, &state))
         .await
         .map_err(|_| "Sign-in timed out".to_string())??;
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
 
     let token = token_request(&[
         ("code", &code),
