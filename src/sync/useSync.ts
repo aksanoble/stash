@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { db } from '../db'
 import * as auth from './auth'
 import { AuthError, profile as fetchProfile, type Profile } from './drive'
-import { clearLocalData, resetSync, seedOutbox, syncOnce } from './engine'
+import { clearLocalData, resetSync, syncOnce } from './engine'
 
 export type SyncStatus = 'unconfigured' | 'signed-out' | 'signing-in' | 'syncing' | 'synced' | 'error'
 
@@ -139,7 +139,6 @@ export function useSync() {
     try {
       await auth.signIn()
       await resetSync()
-      await seedOutbox(true)
       await run()
     } catch (e) {
       setState({ status: 'error', error: e instanceof Error ? e.message : String(e) })

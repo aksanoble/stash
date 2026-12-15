@@ -8,6 +8,14 @@ interface OpsFile {
   ops: Op[]
 }
 
+export interface Snapshot {
+  v: 2
+  device: string
+  records: Record<Entity, AnyRecord[]>
+}
+
+const ENTITIES: Entity[] = ['project', 'task', 'completion', 'filter']
+
 const byHlc = (a: Op, b: Op) => (a.hlc < b.hlc ? -1 : a.hlc > b.hlc ? 1 : 0)
 
 export async function applyRemote(ops: Op[]) {
@@ -32,72 +40,98 @@ export async function applyRemote(ops: Op[]) {
   })
 }
 
-export async function seedOutbox(all: boolean) {
+export async function seedOutbox() {
   const device = await deviceId()
-  const entities: Entity[] = ['project', 'task', 'completion', 'filter']
   await db.transaction('rw', db.tasks, db.projects, db.completions, db.filters, db.outbox, async () => {
-    for (const entity of entities) {
+    for (const entity of ENTITIES) {
       const table = tableFor(entity)
-      for (const record of await table.toArray()) {
-        const { id, _clock, ...fields } = record
-        if (!_clock) {
-          const hlc = tick(device)
-          await table.update(id, { _clock: Object.fromEntries(Object.keys(fields).map((k) => [k, hlc])) })
-          await db.outbox.add({ hlc, entity, id, fields })
-          continue
-        }
-        if (!all) continue
-        const groups = new Map<string, Record<string, unknown>>()
-        for (const [k, v] of Object.entries(fields)) {
-          const hlc = _clock[k]
-          if (!hlc) continue
-          groups.set(hlc, { ...groups.get(hlc), [k]: v })
-        }
-        for (const [hlc, f] of groups) await db.outbox.add({ hlc, entity, id, fields: f })
+      for (const { id, _clock, ...fields } of await table.toArray()) {
+        if (_clock) continue
+        const hlc = tick(device)
+        await table.update(id, { _clock: Object.fromEntries(Object.keys(fields).map((k) => [k, hlc])) })
+        await db.outbox.add({ hlc, entity, id, fields })
       }
     }
   })
 }
 
-async function pull(token: string, files: drive.DriveFile[], device: string) {
+export function snapshotOps(snapshot: Snapshot): Op[] {
   const ops: Op[] = []
-  for (const f of files) {
-    if (!f.name.startsWith('ops-') || f.name.startsWith(`ops-${device}-`)) continue
-    const data = await drive.download<OpsFile>(token, f.id)
-    ops.push(...data.ops)
+  for (const entity of ENTITIES)
+    for (const { id, _clock = {}, ...fields } of snapshot.records[entity] ?? []) {
+      const groups = new Map<string, Record<string, unknown>>()
+      for (const [k, v] of Object.entries(fields)) if (_clock[k]) groups.set(_clock[k], { ...groups.get(_clock[k]), [k]: v })
+      for (const [hlc, f] of groups) ops.push({ hlc, entity, id, fields: f })
+    }
+  return ops
+}
+
+async function readFile(token: string, f: drive.DriveFile): Promise<Op[]> {
+  try {
+    if (f.name.startsWith('device-')) return snapshotOps(await drive.downloadGzip<Snapshot>(token, f.id))
+    if (f.name.startsWith('ops-')) return (await drive.download<OpsFile>(token, f.id)).ops
+  } catch (e) {
+    if (!(e instanceof drive.NotFoundError)) throw e
   }
-  if (ops.length) await applyRemote(ops)
+  return []
 }
 
 export async function syncOnce(token: string) {
   const device = await deviceId()
-  await seedOutbox(false)
+  const own = `device-${device}.json`
+  await seedOutbox()
 
-  let pageToken = await getMeta<string>('pageToken')
-  if (!pageToken) {
-    const start = await drive.startPageToken(token)
-    await pull(token, await drive.listFiles(token), device)
-    await setMeta('pageToken', start)
-    pageToken = start
+  const cursor = await getMeta<string>('cursor')
+  let files: drive.DriveFile[]
+  let next: string
+  if (cursor) ({ files, next } = await drive.listChanges(token, cursor))
+  else {
+    next = await drive.startPageToken(token)
+    files = await drive.listFiles(token)
   }
-  const { files, next } = await drive.listChanges(token, pageToken)
-  await pull(token, files, device)
-  await setMeta('pageToken', next)
 
-  const pending = await db.outbox.toArray()
-  if (!pending.length) return
-  const ops = pending.map(({ seq: _seq, ...op }) => op)
-  await drive.upload(token, `ops-${device}-${Date.now()}.json`, { v: 1, device, ops } satisfies OpsFile)
-  await db.outbox.bulkDelete(pending.map((p) => p.seq!))
+  let fileId = await getMeta<string>('fileId')
+  const legacy: string[] = []
+  const ops: Op[] = []
+  for (const f of new Map(files.map((f) => [f.id, f])).values()) {
+    if (f.name === own) {
+      fileId = f.id
+      if (cursor) continue
+    }
+    if (f.name.startsWith('ops-')) legacy.push(f.id)
+    ops.push(...(await readFile(token, f)))
+  }
+  if (ops.length) await applyRemote(ops)
+  await db.meta.bulkPut([
+    { key: 'cursor', value: next },
+    { key: 'fileId', value: fileId },
+  ])
+
+  if (fileId && !legacy.length && !(await db.outbox.count())) return
+  const { records, seqs } = await db.transaction('r', db.tasks, db.projects, db.completions, db.filters, db.outbox, async () => {
+    const records = {} as Snapshot['records']
+    for (const entity of ENTITIES) records[entity] = await tableFor(entity).toArray()
+    return { records, seqs: await db.outbox.toCollection().primaryKeys() }
+  })
+  const snapshot: Snapshot = { v: 2, device, records }
+  try {
+    if (fileId) await drive.updateGzip(token, fileId, snapshot)
+  } catch (e) {
+    if (!(e instanceof drive.NotFoundError)) throw e
+    fileId = undefined
+  }
+  if (!fileId) await setMeta('fileId', (await drive.createGzip(token, own, snapshot)).id)
+  await db.outbox.bulkDelete(seqs)
+  for (const id of legacy) await drive.remove(token, id)
 }
 
 export async function resetSync() {
-  await db.meta.delete('pageToken')
+  await db.meta.bulkDelete(['cursor', 'fileId', 'pageToken'])
 }
 
 export async function clearLocalData() {
   await db.transaction('rw', [db.tasks, db.projects, db.completions, db.filters, db.outbox, db.meta], async () => {
     await Promise.all([db.tasks.clear(), db.projects.clear(), db.completions.clear(), db.filters.clear(), db.outbox.clear()])
-    await db.meta.delete('pageToken')
+    await db.meta.bulkDelete(['cursor', 'fileId', 'pageToken'])
   })
 }
