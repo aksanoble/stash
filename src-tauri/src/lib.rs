@@ -1,11 +1,19 @@
 mod google;
 
-use std::sync::atomic::{AtomicBool, Ordering};
-
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
+#[cfg(target_os = "macos")]
+use tauri_nspanel::ManagerExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-static MAIN_WAS_FOCUSED: AtomicBool = AtomicBool::new(false);
+#[cfg(target_os = "macos")]
+tauri_nspanel::tauri_panel! {
+    panel!(QuickAddPanel {
+        config: {
+            can_become_key_window: true,
+            is_floating_panel: true
+        }
+    })
+}
 
 fn quick_add_shortcut() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space)
@@ -19,31 +27,37 @@ fn show_quick_add(app: &AppHandle) {
         hide_quick_add(app.clone());
         return;
     }
-    let main_focused = app
-        .get_webview_window("main")
-        .and_then(|w| w.is_focused().ok())
-        .unwrap_or(false);
-    MAIN_WAS_FOCUSED.store(main_focused, Ordering::SeqCst);
     let _ = win.center();
-    let _ = win.show();
-    let _ = win.set_focus();
+    #[cfg(target_os = "macos")]
+    if let Ok(panel) = app.get_webview_panel("quickadd") {
+        panel.show_and_make_key();
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
     let _ = win.emit("quickadd:open", ());
 }
 
 #[tauri::command]
 fn hide_quick_add(app: AppHandle) {
+    #[cfg(target_os = "macos")]
+    if let Ok(panel) = app.get_webview_panel("quickadd") {
+        panel.hide();
+        return;
+    }
     if let Some(win) = app.get_webview_window("quickadd") {
         let _ = win.hide();
-    }
-    #[cfg(target_os = "macos")]
-    if !MAIN_WAS_FOCUSED.load(Ordering::SeqCst) {
-        let _ = app.hide();
     }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_nspanel::init());
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -68,6 +82,26 @@ pub fn run() {
                         .level(log::LevelFilter::Info)
                         .build(),
                 )?;
+            }
+            #[cfg(target_os = "macos")]
+            {
+                use tauri_nspanel::{CollectionBehavior, PanelLevel, StyleMask, WebviewWindowExt};
+                let panel = app
+                    .get_webview_window("quickadd")
+                    .expect("quickadd window")
+                    .to_panel::<QuickAddPanel>()?;
+                if let Err(e) =
+                    panel.add_style_mask(StyleMask::empty().nonactivating_panel().into())
+                {
+                    log::error!("could not make quick add non-activating: {e:?}");
+                }
+                panel.set_level(PanelLevel::Floating.value());
+                panel.set_collection_behavior(
+                    CollectionBehavior::new()
+                        .can_join_all_spaces()
+                        .full_screen_auxiliary()
+                        .value(),
+                );
             }
             if let Err(e) = app.global_shortcut().register(quick_add_shortcut()) {
                 log::error!("could not register quick add shortcut: {e}");
