@@ -1,9 +1,10 @@
 mod google;
+mod shortcut;
 
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 #[cfg(target_os = "macos")]
 use tauri_nspanel::ManagerExt;
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+use tauri_plugin_global_shortcut::ShortcutState;
 
 #[cfg(target_os = "macos")]
 tauri_nspanel::tauri_panel! {
@@ -13,10 +14,6 @@ tauri_nspanel::tauri_panel! {
             is_floating_panel: true
         }
     })
-}
-
-fn quick_add_shortcut() -> Shortcut {
-    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space)
 }
 
 fn show_quick_add(app: &AppHandle) {
@@ -61,9 +58,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, shortcut, event| {
-                    if shortcut == &quick_add_shortcut() && event.state() == ShortcutState::Pressed
-                    {
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == ShortcutState::Pressed {
                         show_quick_add(app);
                     }
                 })
@@ -73,7 +69,9 @@ pub fn run() {
             hide_quick_add,
             google::google_sign_in,
             google::google_access_token,
-            google::google_sign_out
+            google::google_sign_out,
+            shortcut::get_quick_add_shortcut,
+            shortcut::set_quick_add_shortcut
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {
@@ -103,9 +101,8 @@ pub fn run() {
                         .value(),
                 );
             }
-            if let Err(e) = app.global_shortcut().register(quick_add_shortcut()) {
-                log::error!("could not register quick add shortcut: {e}");
-            }
+            app.manage(shortcut::Current::default());
+            shortcut::register_saved(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {

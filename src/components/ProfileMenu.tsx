@@ -35,10 +35,11 @@ function Avatar({ profile, size }: { profile: Profile | null; size: number }) {
 interface Props {
   sync: ReturnType<typeof useSync>
   onTheme: () => void
+  onShortcut?: () => void
   onReporting: () => void
 }
 
-export function ProfileMenu({ sync, onTheme, onReporting }: Props) {
+export function ProfileMenu({ sync, onTheme, onShortcut, onReporting }: Props) {
   const { state, pending, profile, signIn, signOut, syncNow } = sync
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
   const [signingOut, setSigningOut] = useState<{ unsynced: number } | null>(null)
@@ -130,6 +131,16 @@ export function ProfileMenu({ sync, onTheme, onReporting }: Props) {
                     Theme
                   </span>
                 </button>
+                {onShortcut && (
+                  <button className="menu-item" onClick={run(onShortcut)}>
+                    <span>
+                      <span className="mi-icon">
+                        <Icon name="keyboard" size={18} />
+                      </span>
+                      Quick Add shortcut
+                    </span>
+                  </button>
+                )}
                 <button className="menu-item" onClick={run(onReporting)}>
                   <span>
                     <span className="mi-icon">

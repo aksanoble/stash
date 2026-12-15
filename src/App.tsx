@@ -8,11 +8,12 @@ import { ContextMenu, Menu } from './components/Menu'
 import { ProjectDialog } from './components/ProjectDialog'
 import { ProfileMenu } from './components/ProfileMenu'
 import { Welcome } from './components/Welcome'
-import { syncConfigured } from './sync/auth'
+import { isDesktop, syncConfigured } from './sync/auth'
 import { useSync } from './sync/useSync'
 import { QuickAddForm } from './components/QuickAddForm'
 import { TaskItem } from './components/TaskItem'
 import { TaskView } from './components/TaskView'
+import { ShortcutDialog } from './components/ShortcutDialog'
 import { ThemeDialog } from './components/ThemeDialog'
 import { db, type Completion, type Filter, type Project, type Task } from './db'
 import { colorHex } from './lib/colors'
@@ -124,6 +125,7 @@ export default function App() {
   const [archivingProject, setArchivingProject] = useState<Project | null>(null)
   const [projectQuery, setProjectQuery] = useState('')
   const [themeOpen, setThemeOpen] = useState(false)
+  const [shortcutOpen, setShortcutOpen] = useState(false)
   const [archivedOnly, setArchivedOnly] = useState(false)
   const [projectCtx, setProjectCtx] = useState<{ project: Project; x: number; y: number } | null>(null)
   const [deletingTask, setDeletingTask] = useState<Task | null>(null)
@@ -737,7 +739,12 @@ export default function App() {
     <div className="app">
       <aside className="sidebar">
         <div className="sidebar-top">
-          <ProfileMenu sync={sync} onTheme={() => setThemeOpen(true)} onReporting={() => setView({ kind: 'reporting' })} />
+          <ProfileMenu
+            sync={sync}
+            onTheme={() => setThemeOpen(true)}
+            onShortcut={isDesktop ? () => setShortcutOpen(true) : undefined}
+            onReporting={() => setView({ kind: 'reporting' })}
+          />
         </div>
         <button className="add-task" onClick={() => setQuickAdd(true)}>
           <span className="plus-circle">
@@ -978,6 +985,7 @@ export default function App() {
       )}
 
       {themeOpen && <ThemeDialog onClose={() => setThemeOpen(false)} />}
+      {shortcutOpen && <ShortcutDialog onClose={() => setShortcutOpen(false)} />}
 
       {archivingProject && (
         <ConfirmDialog

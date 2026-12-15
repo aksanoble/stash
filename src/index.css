@@ -1813,3 +1813,44 @@ button.link {
   color: var(--muted);
   margin-top: 12px;
 }
+
+/* Quick Add shortcut */
+
+.shortcut-dialog {
+  width: min(440px, 92vw);
+  gap: 10px;
+}
+
+.shortcut-dialog p {
+  margin: 0;
+}
+
+.shortcut-field {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text-2);
+}
+
+.shortcut-field.recording {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.keys {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.keys kbd {
+  margin: 0;
+  min-width: 26px;
+  padding: 3px 7px;
+  font-size: 14px;
+  color: var(--text);
+  text-align: center;
+}

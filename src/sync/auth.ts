@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 
 const clientId: string | undefined = import.meta.env.VITE_GOOGLE_CLIENT_ID
-const isDesktop = '__TAURI_INTERNALS__' in window
+export const isDesktop = '__TAURI_INTERNALS__' in window
 
 export const syncConfigured = isDesktop ? Boolean(clientId) : import.meta.env.PROD
 
