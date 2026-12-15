@@ -28,6 +28,8 @@
 1. Open the `.dmg` and drag Stash into Applications.
 2. Open Stash from Applications.
 
+### If macOS says "Stash.app" Not Opened
+
 The first time, macOS shows **"Stash.app" Not Opened. Apple could not verify "Stash.app" is free of malware…** To open it:
 
 1. Click **Done**. Don't click Move to Bin.
@@ -35,7 +37,7 @@ The first time, macOS shows **"Stash.app" Not Opened. Apple could not verify "St
 3. Next to **"Stash.app" was blocked to protect your Mac**, click **Open Anyway**.
 4. Click **Open Anyway** again and enter your Mac password.
 
-You only do this once. If the button isn't there, open Stash again and go back to System Settings; macOS only shows it for a while after a blocked launch.
+You only do this once, and updates install without it. If the button isn't there, open Stash again and go back to System Settings; macOS only shows it for a while after a blocked launch.
 
 Or run this in Terminal, which removes the "downloaded from the internet" flag on Stash only:
 
