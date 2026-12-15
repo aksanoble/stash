@@ -12,14 +12,26 @@
 
 <p align="center">
   <a href="https://stash.kanthi.io">Website</a> ·
+  <a href="#download">Download</a> ·
   <a href="#features">Features</a> ·
-  <a href="#build-from-source">Build from source</a> ·
   <a href="#import-from-todoist">Import from Todoist</a>
 </p>
 
 <p align="center">
   <img src="docs/images/stash-dark.png" alt="Stash Today view in dark mode" width="900" />
 </p>
+
+## Download
+
+**[Download Stash for Mac](https://github.com/aksanoble/stash/releases/latest)**. Get the `.dmg` from the latest release. It runs on Apple silicon and Intel Macs with macOS 11 or later.
+
+1. Open the `.dmg` and drag Stash into Applications.
+2. Open Stash. macOS says it can't verify the app. Click **Done**.
+3. Go to **System Settings → Privacy & Security** and click **Open Anyway** next to Stash, then confirm with your password.
+
+macOS asks once because Stash isn't signed with a paid Apple certificate yet. Every release is built from this repository by GitHub Actions.
+
+Stash updates itself. It checks for new versions in the background, and a **Restart to update** button appears in the sidebar when one is ready.
 
 ## Why Stash
 
@@ -54,19 +66,19 @@ Each device keeps a full copy of your tasks in a local database. When sync is on
 
 Stash only asks for the `drive.appdata` scope. It can't read or change any other file in your Drive.
 
-## Download
+## Import from Todoist
 
-Get the latest Mac build from [Releases](https://github.com/aksanoble/stash/releases/latest) and follow the [install steps](https://stash.kanthi.io/install.html). Stash updates itself after that.
+The importer is a script in this repository, so it needs a local checkout (see [Development](#development)).
 
-## Releasing
+1. Save a Todoist API token (Todoist → Settings → Integrations → Developer) to `~/.config/stash/todoist-token`.
+2. Sign in to Google in Stash once so the app has a Drive session.
+3. Run `pnpm import:todoist` to preview, then `pnpm import:todoist --upload` to write the import to your Drive. Stash picks it up on the next sync.
 
-Bump `version` in `src-tauri/tauri.conf.json`, commit, then push a matching tag (`git tag v0.2.0 && git push origin v0.2.0`). The Release workflow builds a universal macOS app, signs the update, and publishes it with `latest.json`. Installed copies pick it up on their next check.
-
-## Build from source
+## Development
 
 Stash is built with [Tauri 2](https://tauri.app), React and TypeScript. It runs on macOS. Windows and Linux builds should work but are untested.
 
-Requirements: Node.js 20+, pnpm and Rust (stable).
+You only need this to work on Stash itself. Requirements: Node.js 20+, pnpm and Rust (stable).
 
 ```sh
 git clone https://github.com/aksanoble/stash.git
@@ -83,18 +95,16 @@ The app works without any configuration. Google Drive sync needs an OAuth client
 
 `.env.local` is ignored by git. Never commit it.
 
-## Import from Todoist
-
-1. Save a Todoist API token (Todoist → Settings → Integrations → Developer) to `~/.config/stash/todoist-token`.
-2. Sign in to Google in Stash once so the app has a Drive session.
-3. Run `pnpm import:todoist` to preview, then `pnpm import:todoist --upload` to write the import to your Drive. Stash picks it up on the next sync.
-
-## Tests
+### Tests
 
 ```sh
 pnpm exec vitest run
 pnpm build
 ```
+
+### Releasing
+
+Bump `version` in `src-tauri/tauri.conf.json`, commit, then push a matching tag (`git tag v0.2.0 && git push origin v0.2.0`). The Release workflow builds a universal macOS app, signs the update, and publishes it with `latest.json`. Installed copies pick it up on their next check.
 
 ## Contributing
 
