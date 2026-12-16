@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>A local-first todo app with no account: Stash</title>
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="description" content="Stash is a local-first, open-source todo app for the Mac. No account, works offline, and optional sync through your own Google Drive. A private Todoist alternative." />
+    <meta property="og:title" content="Stash: a local-first todo app with no account" />
+    <meta property="og:description" content="Your tasks live on your device. Sync is optional and goes through your own Google Drive." />
+    <meta property="og:image" content="https://stash.kanthi.io/screenshot.png" />
+    <meta property="og:url" content="https://stash.kanthi.io/local-first-todo-app.html" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://stash.kanthi.io/local-first-todo-app.html" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="logo" href="/"><img src="/logo.svg" alt="" width="28" height="28" />Stash<span>.</span></a>
+        <nav><a href="/">Home</a><a href="https://github.com/aksanoble/stash">GitHub</a></nav>
+      </header>
+
+      <h1>A local-first todo app with no account</h1>
+      <p class="lead">
+        Most task apps need an account and keep your tasks on their servers. Stash keeps them in a database on your Mac. You
+        can use it without signing in to anything.
+      </p>
+
+      <h2>What local-first means in Stash</h2>
+      <ul>
+        <li>Every task is saved on your device first, so the app is fast and works offline.</li>
+        <li>There is no Stash account and no Stash database. Nothing to sign up for, and nothing for us to lose.</li>
+        <li>Sync is optional. When you turn it on, each device writes its copy to a hidden app folder in your own Google Drive.</li>
+        <li>Edits made offline on two machines are merged field by field, so one doesn't overwrite the other.</li>
+        <li>The code is open source under the MIT licence, so you can check all of this.</li>
+      </ul>
+
+      <h2>Without giving up the features you use</h2>
+      <p>
+        Stash works like Todoist: Inbox, Today and Upcoming, projects, priorities p1 to p4, filters, natural-language dates
+        and recurring tasks. Press <kbd>Ctrl</kbd> <kbd>Option</kbd> <kbd>Space</kbd> in any app to add a task.
+      </p>
+
+      <h2>How sync works</h2>
+      <p>
+        Stash asks Google for one narrow permission, <code>drive.appdata</code>. That gives it a hidden folder only Stash can
+        use. It can't read or change any other file in your Drive. See <a href="google-drive-todo-app.html">a todo app that
+        syncs through Google Drive</a> for details.
+      </p>
+
+      <p><a class="button" href="install.html">Download Stash for Mac</a></p>
+
+      <footer>
+        <a href="todoist-alternative.html">Todoist alternative</a>
+        <a href="things-3-alternative.html">Things 3 alternative</a>
+        <a href="ticktick-alternative.html">TickTick alternative</a>
+        <a href="https://github.com/aksanoble/stash">Source code (MIT)</a>
+        <a href="privacy.html">Privacy policy</a>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -58,6 +58,10 @@ Stash updates itself. It checks for new versions in the background, and a **Rest
 
 ## Features
 
+<p align="center">
+  <img src="docs/images/quick-add.gif" alt="Adding a task to Stash with quick add while in another app" width="800" />
+</p>
+
 - **Global quick add.** Press <kbd>Ctrl</kbd> <kbd>Option</kbd> <kbd>Space</kbd> in any app, type a task, press Enter.
 - **Natural-language input.** `Pay rent every 1st #Home p1` sets the project, priority and a monthly due date as you type.
 - **Dates the way you say them.** Today, tomorrow, next week, in 3 days, every weekday, every other Friday, every last day of the month.
