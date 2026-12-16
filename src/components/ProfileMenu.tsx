@@ -37,9 +37,10 @@ interface Props {
   onTheme: () => void
   onShortcut?: () => void
   onReporting: () => void
+  onImport: () => void
 }
 
-export function ProfileMenu({ sync, onTheme, onShortcut, onReporting }: Props) {
+export function ProfileMenu({ sync, onTheme, onShortcut, onReporting, onImport }: Props) {
   const { state, pending, profile, signIn, signOut, syncNow } = sync
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
   const [signingOut, setSigningOut] = useState<{ unsynced: number } | null>(null)
@@ -147,6 +148,14 @@ export function ProfileMenu({ sync, onTheme, onShortcut, onReporting }: Props) {
                       <Icon name="reporting" size={18} />
                     </span>
                     Reporting
+                  </span>
+                </button>
+                <button className="menu-item" onClick={run(onImport)}>
+                  <span>
+                    <span className="mi-icon">
+                      <Icon name="download" size={18} />
+                    </span>
+                    Import from Todoist
                   </span>
                 </button>
                 {signedIn && (

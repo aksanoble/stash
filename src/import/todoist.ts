@@ -151,6 +151,14 @@ export interface ActiveData {
   filters: TodoistFilter[]
 }
 
+export async function fetchActive(client: TodoistClient): Promise<ActiveData> {
+  return {
+    projects: await client.all<TodoistProject>('projects'),
+    tasks: await client.all<TodoistTask>('tasks'),
+    filters: await client.filters(),
+  }
+}
+
 export interface ImportSummary {
   projects: number
   mergedProjects: string[]

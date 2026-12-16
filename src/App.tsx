@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CompletionRow } from './components/CompletionRow'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { FilterDialog } from './components/FilterDialog'
+import { ImportDialog } from './components/ImportDialog'
 import { InlineAdd } from './components/InlineAdd'
 import { ContextMenu, Menu } from './components/Menu'
 import { ProjectDialog } from './components/ProjectDialog'
@@ -127,6 +128,7 @@ export default function App() {
   const [projectQuery, setProjectQuery] = useState('')
   const [themeOpen, setThemeOpen] = useState(false)
   const [shortcutOpen, setShortcutOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const update = useUpdate()
   const [archivedOnly, setArchivedOnly] = useState(false)
   const [projectCtx, setProjectCtx] = useState<{ project: Project; x: number; y: number } | null>(null)
@@ -746,6 +748,7 @@ export default function App() {
             onTheme={() => setThemeOpen(true)}
             onShortcut={isDesktop ? () => setShortcutOpen(true) : undefined}
             onReporting={() => setView({ kind: 'reporting' })}
+            onImport={() => setImportOpen(true)}
           />
         </div>
         <button className="add-task" onClick={() => setQuickAdd(true)}>
@@ -994,6 +997,7 @@ export default function App() {
 
       {themeOpen && <ThemeDialog onClose={() => setThemeOpen(false)} />}
       {shortcutOpen && <ShortcutDialog onClose={() => setShortcutOpen(false)} />}
+      {importOpen && <ImportDialog onClose={() => setImportOpen(false)} />}
 
       {archivingProject && (
         <ConfirmDialog

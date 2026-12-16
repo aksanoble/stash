@@ -1,7 +1,9 @@
 import { db, deviceId, tableFor, type AnyRecord, type Entity, type Filter, type Project, type Task } from './db'
+import { buildActiveOps, type ActiveData, type ImportSummary } from './import/todoist'
 import { todayStr } from './lib/dates'
 import type { QuickAddResult } from './lib/parse'
 import { nextOccurrence } from './lib/recurrence'
+import { applyRemote } from './sync/engine'
 import { tick } from './sync/hlc'
 
 const now = () => Date.now()
@@ -156,4 +158,19 @@ export async function updateFilter(id: string, patch: Partial<FilterFields>) {
 
 export async function deleteFilter(id: string) {
   await write('filter', id, { deleted: 1, updatedAt: now() })
+}
+
+export async function importTodoist(data: ActiveData): Promise<ImportSummary> {
+  const device = await deviceId()
+  const byName = new Map(
+    (await db.projects.where('deleted').equals(0).toArray())
+      .filter((p) => !p.id.startsWith('todoist:'))
+      .map((p) => [p.name.toLowerCase(), p.id]),
+  )
+  const { ops, summary } = buildActiveOps(data, byName, () => tick(device))
+  await db.transaction('rw', [db.tasks, db.projects, db.completions, db.filters, db.outbox], async () => {
+    await applyRemote(ops)
+    await db.outbox.bulkAdd(ops)
+  })
+  return summary
 }
