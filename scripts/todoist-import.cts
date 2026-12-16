@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import type { Op } from '../src/db'
-import { buildActiveOps, TodoistClient, type TodoistFilter, type TodoistProject, type TodoistTask } from '../src/import/todoist'
+import { buildActiveOps, fetchActive, TodoistClient } from '../src/import/todoist'
 import * as drive from '../src/sync/drive'
 import { snapshotOps, type Snapshot } from '../src/sync/snapshot'
 
@@ -63,11 +63,7 @@ async function existingState(token: string) {
 async function main() {
   const todoist = new TodoistClient(readFileSync(`${homedir()}/.config/stash/todoist-token`, 'utf8').trim())
   console.log('Fetching from Todoist…')
-  const data = {
-    projects: await todoist.all<TodoistProject>('projects'),
-    tasks: await todoist.all<TodoistTask>('tasks'),
-    filters: await todoist.filters().then((f): TodoistFilter[] => f),
-  }
+  const data = await fetchActive(todoist)
   console.log(`Todoist calls: ${todoist.calls}`)
 
   const token = await googleToken()

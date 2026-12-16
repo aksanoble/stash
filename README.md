@@ -84,7 +84,9 @@ Stash only asks for the `drive.appdata` scope. It can't read or change any other
 
 ## Import from Todoist
 
-The importer is a script in this repository, so it needs a local checkout (see [Development](#development)).
+In Stash, open the menu, choose **Import from Todoist** and paste your Todoist API token (Todoist → Settings → Integrations → Developer). Stash copies your projects, active tasks, recurring dates and filters. It only reads from Todoist, and the token isn't saved.
+
+To import from the command line instead, use the script in this repository:
 
 1. Save a Todoist API token (Todoist → Settings → Integrations → Developer) to `~/.config/stash/todoist-token`.
 2. Sign in to Google in Stash once so the app has a Drive session.
