@@ -21,12 +21,9 @@ async function write(entity: Entity, id: string, fields: Record<string, unknown>
   })
 }
 
-export async function ensureProject(name: string): Promise<string> {
-  const existing = (await db.projects.where('deleted').equals(0).toArray()).find(
-    (p) => p.name.toLowerCase() === name.toLowerCase(),
-  )
-  if (existing) return existing.id
-  return addProject(name)
+async function findProject(name: string): Promise<string | null> {
+  const p = (await db.projects.where('deleted').equals(0).toArray()).find((p) => p.name.toLowerCase() === name.toLowerCase())
+  return p?.id ?? null
 }
 
 export async function addProject(name: string, color = 'charcoal', order?: number): Promise<string> {
@@ -79,7 +76,7 @@ export async function createTask(f: TaskFields): Promise<string> {
 }
 
 export async function addTask(parsed: QuickAddResult, defaultProjectId: string | null = null, order?: number): Promise<string> {
-  const projectId = parsed.projectName ? await ensureProject(parsed.projectName) : defaultProjectId
+  const projectId = (parsed.projectName && (await findProject(parsed.projectName))) || defaultProjectId
   return createTask({
     title: parsed.title,
     projectId,

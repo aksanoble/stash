@@ -28,11 +28,7 @@ function parseTime(h: string, m: string | undefined, ap: string | undefined): st
   return timeStr(hh, mm)
 }
 
-const TIME_RES = [
-  /^\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i,
-  /^\s+at\s+(\d{1,2})(?::(\d{2}))?\b/i,
-  /^\s+(\d{1,2}):(\d{2})\b/,
-]
+const TIME_RES = [/^\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i, /^\s+at\s+(\d{1,2})(?::(\d{2}))?\b/i, /^\s+(\d{1,2}):(\d{2})\b/]
 
 function matchTime(s: string): { time: string; len: number } | null {
   for (const re of TIME_RES) {
@@ -173,8 +169,7 @@ export function parseRecurrence(text: string, ref: Date): RecurrenceMatch | null
   if (span) {
     const from = start ?? todayStr(ref)
     const [n, unit] = span
-    const end =
-      unit === 'day' ? addDays(from, n) : unit === 'week' ? addDays(from, n * 7) : addMonths(from, unit === 'month' ? n : n * 12)
+    const end = unit === 'day' ? addDays(from, n) : unit === 'week' ? addDays(from, n * 7) : addMonths(from, unit === 'month' ? n : n * 12)
     until = addDays(end, -1)
   }
 
@@ -295,12 +290,19 @@ export interface QuickAddResult {
   tokens: { kind: 'project' | 'priority' | 'date'; text: string }[]
 }
 
-export function parseQuickAdd(
-  input: string,
-  projectNames: string[],
-  ref = new Date(),
-  opts: { dates?: boolean } = {},
-): QuickAddResult {
+function closestProject(typed: string, names: string[]): string | null {
+  const t = typed.toLowerCase()
+  const lower = names.map((n) => n.toLowerCase())
+  const i = [
+    lower.findIndex((n) => n === t),
+    lower.findIndex((n) => n.startsWith(t)),
+    lower.findIndex((n) => n.split(/\s+/).some((w) => w.startsWith(t))),
+    lower.findIndex((n) => n.includes(t)),
+  ].find((i) => i >= 0)
+  return i === undefined ? null : names[i]
+}
+
+export function parseQuickAdd(input: string, projectNames: string[], ref = new Date(), opts: { dates?: boolean } = {}): QuickAddResult {
   let text = input
   const tokens: QuickAddResult['tokens'] = []
   let projectName: string | null = null
@@ -311,12 +313,15 @@ export function parseQuickAdd(
     const at = hash.index + hash[1].length
     const after = text.slice(at + 1)
     const lower = after.toLowerCase()
-    const existing = [...projectNames]
+    const exact = [...projectNames]
       .sort((a, b) => b.length - a.length)
       .find((n) => lower.startsWith(n.toLowerCase()) && (after.length === n.length || /\s/.test(after[n.length])))
-    projectName = existing ?? /^\S+/.exec(after)![0]
-    tokens.push({ kind: 'project', text: `#${projectName}` })
-    text = cut(text, at, projectName.length + 1)
+    const typed = exact ? after.slice(0, exact.length) : /^\S+/.exec(after)![0]
+    projectName = exact ?? closestProject(typed, projectNames)
+    if (projectName) {
+      tokens.push({ kind: 'project', text: `#${typed}` })
+      text = cut(text, at, typed.length + 1)
+    }
   }
 
   const p = /(^|\s)p([1-4])(?=\s|$)/i.exec(text)

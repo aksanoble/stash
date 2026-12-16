@@ -101,8 +101,18 @@ describe('tokens', () => {
     expect(r.title).toBe('Plan trip')
   })
 
-  it('new project', () => {
-    expect(q('Read #books').projectName).toBe('books')
+  it('partial name matches an existing project', () => {
+    expect(q('Read #boo', ['Work', 'Books'])).toMatchObject({ title: 'Read', projectName: 'Books' })
+    expect(q('Call #proj', ['Side Projects'])).toMatchObject({ title: 'Call', projectName: 'Side Projects' })
+    expect(q('Ship #ork', ['Work'])).toMatchObject({ title: 'Ship', projectName: 'Work' })
+  })
+
+  it('prefers a prefix match over a substring match', () => {
+    expect(q('x #wo', ['Homework', 'Work']).projectName).toBe('Work')
+  })
+
+  it('unknown project creates nothing and stays in the title', () => {
+    expect(q('Read #zzz', ['Work'])).toMatchObject({ title: 'Read #zzz', projectName: null })
   })
 })
 

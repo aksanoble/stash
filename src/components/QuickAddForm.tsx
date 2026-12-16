@@ -106,8 +106,6 @@ export function QuickAddForm({
     onDone?.()
   }
 
-  const lower = parsed.projectName?.toLowerCase()
-  const isNew = lower !== undefined && !projects.some((p) => p.name.toLowerCase() === lower)
   const projectLabel = parsed.projectName ?? projects.find((p) => p.id === projectId)?.name ?? 'Inbox'
 
   return (
@@ -187,7 +185,6 @@ export function QuickAddForm({
             label={
               <>
                 <Icon name={projectId ? 'hash' : 'inbox'} size={16} /> {projectLabel}
-                {isNew && <span className="muted"> (new)</span>}
               </>
             }
           >
