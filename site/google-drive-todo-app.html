@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>A todo app that syncs through your own Google Drive: Stash</title>
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="description" content="Stash is a free, open-source todo app that syncs across your devices through your own Google Drive. It only uses a hidden app folder and can't see your other files." />
+    <meta property="og:title" content="A todo app that syncs through your own Google Drive" />
+    <meta property="og:description" content="No Stash server. Your tasks sync through a hidden app folder in your own Google Drive." />
+    <meta property="og:image" content="https://stash.kanthi.io/screenshot.png" />
+    <meta property="og:url" content="https://stash.kanthi.io/google-drive-todo-app.html" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://stash.kanthi.io/google-drive-todo-app.html" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="logo" href="/"><img src="/logo.svg" alt="" width="28" height="28" />Stash<span>.</span></a>
+        <nav><a href="/">Home</a><a href="https://github.com/aksanoble/stash">GitHub</a></nav>
+      </header>
+
+      <h1>A todo app that syncs through your own Google Drive</h1>
+      <p class="lead">
+        Stash syncs your tasks between devices using storage you already have. There is no Stash server in the middle, and
+        Stash can't see your other Drive files.
+      </p>
+
+      <h2>What Stash can access</h2>
+      <p>
+        Stash only asks for the <code>drive.appdata</code> permission. Google gives each app with this permission its own
+        hidden folder. It doesn't show up in your Drive, and the app can't read, list or change any of your other files. You
+        can remove Stash's access at any time in your Google account settings.
+      </p>
+
+      <h2>How sync works</h2>
+      <ol>
+        <li>Each device keeps a full copy of your tasks in a local database and works offline.</li>
+        <li>When something changes, the device writes one compressed file, <code>device-&lt;id&gt;.json</code>, to the hidden folder.</li>
+        <li>Other devices download the files that changed and merge them field by field.</li>
+        <li>Deleted tasks are kept as markers, so a delete on one device reaches all of them.</li>
+      </ol>
+      <p>
+        Because each device only writes its own file, two devices never overwrite each other's work. If you edit a task's
+        title on one Mac and its date on another, both changes are kept.
+      </p>
+
+      <h2>Why not a Stash server?</h2>
+      <p>
+        A server would mean an account, a database of everyone's tasks, and a bill that has to be paid for the app to keep
+        working. Using your Drive means Stash can stay free, and your tasks stay readable even if Stash stops being
+        developed.
+      </p>
+
+      <p><a class="button" href="install.html">Download Stash for Mac</a> <a href="local-first-todo-app.html">More on local-first</a></p>
+
+      <footer>
+        <a href="todoist-alternative.html">Todoist alternative</a>
+        <a href="things-3-alternative.html">Things 3 alternative</a>
+        <a href="ticktick-alternative.html">TickTick alternative</a>
+        <a href="https://github.com/aksanoble/stash">Source code (MIT)</a>
+        <a href="privacy.html">Privacy policy</a>
+      </footer>
+      <p class="muted small">Google Drive is a trademark of Google LLC. Stash is not affiliated with Google.</p>
+    </main>
+  </body>
+</html>
